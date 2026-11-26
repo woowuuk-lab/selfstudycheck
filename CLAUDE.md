@@ -16,7 +16,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   python -c "s=open('index.html',encoding='utf8').read(); open('/tmp/c.js','w',encoding='utf8').write(s.split('<script>')[1].split('</script>')[0])" && node --check /tmp/c.js
   ```
   세션에 임시 작업 폴더(scratchpad)가 있으면 `/tmp` 대신 그 폴더를 쓴다.
-- 배포: Artifact 도구로 `index.html`을 게시하면서 `url: https://claude.ai/artifact/V5bD1mgEQBY1R2tzGtKcUK`를 넘겨야 같은 링크가 유지된다. 기능 설정은 `{db: {}, user: {}}`이고, 다시 배포할 때는 `capabilities`를 생략해야 기존 설정이 유지된다.
+- 배포: Artifact 도구로 `index.html`을 게시하면서 `url: https://claude.ai/artifact/V5bD1mgEQBY1R2tzGtKcUK`를 넘겨야 같은 링크가 유지된다. 다시 배포할 때는 `capabilities`를 생략해야 기존 설정이 유지된다. 기능 설정은 다음과 같다.
+  ```json
+  {"db": {"rules": [
+     {"path": "access", "read": "view", "write": "admin"},
+     {"path": "requests", "read": "admin", "write": "admin"},
+     {"path": "requests/{self}", "read": "interact", "write": "interact"}]},
+   "user": {"scopes": ["profile"]}}
+  ```
 - 데이터 확인·입력: 같은 주소로 `ArtifactData` 도구를 쓴다. 컬렉션 구조는 아래 데이터 구조 항목에 있다.
 - 깃허브: https://github.com/woowuuk-lab/selfstudycheck (비공개, `main` 브랜치). `gh`는 `C:\Program Files\GitHub CLI\gh.exe`에 설치되어 있다.
 
@@ -30,7 +37,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 스크립트는 즉시 실행 함수(IIFE) 하나로 되어 있다.
 
 - **상태**: `S`에는 서버 데이터가 있다(`students`, `leaves`, `recs[날짜][반]`, 날짜별 구독). `ui`에는 화면 상태와 아직 저장하지 않은 수정 내용이 있다. 체크 화면은 `draft`/`dirty`, 날짜·교시별 수정 화면은 `editDraft`/`editDirty`를 쓴다.
-- **데이터 불러오기** (`boot`):
+- **로그인·권한** (`boot`, `updateGate`, `vGate`, `vAdmin`):
+  - 로그인은 claude.ai 계정 그대로다. `user.me()`로 id·이름을 얻고, id가 없으면 로그인 안내만 보인다.
+  - 관리자 = 소유자 또는 공유 메뉴 편집자(`me.isOwner || me.canEdit`). 관리자가 아니면 `access/{내 id}` 문서가 있어야 `S.gate = 'ok'`가 되고, 그때 `startData()`가 학생·외박·기록 구독을 시작한다.
+  - 권한이 없는 사람은 `requests/{내 id}`에 접근 요청을 쓰고, 관리자 모드에서 승인(`grant`)하면 `access`에 기록된다. `user.search()`로 직접 찾아 권한을 줄 수도 있다.
+  - 사람은 id로만 저장하고 이름은 `nameOf(id)`가 `user.profiles()`로 그때그때 조회한다. 이름을 db에 저장하지 않는다.
+  - 이 문은 화면을 가리는 것이다. 공유를 받은 사람은 db 규칙상 `students`·`records`를 읽을 수 있으므로, 진짜 접근 제한은 공유 메뉴가 맡는다.
+- **데이터 불러오기** (`startData`):
   - `claude.use('db')`와 `claude.use('user')`로 기능을 가져온다.
   - `students`와 `leaves`는 컬렉션 전체를 한 번씩만 구독한다.
   - `records`는 `watchDate(date)`가 날짜별로 구독한다(`where('date','==',date)`). 최대 6개 날짜까지만 유지하고 오늘 날짜는 항상 남긴다.
@@ -50,7 +63,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 |---|---|---|
 | `students` | 자동 생성 | `cls`, `no`, `name`, `academy: {days:[0~6, 0=일], periods:["p1","p2"]}` |
 | `records` | `YYYY-MM-DD_c{반}` | `date`, `cls`, `marks: {학생ID: {p1?, p2?}}`, `updatedAt` |
-| `leaves` | 자동 생성 | `sid`, `from`, `to` (YYYY-MM-DD, 종료일 포함), `memo` |
+| `leaves` | 자동 생성 | `sid`, `from`, `to` (YYYY-MM-DD, 종료일 포함), `memo`, `by`(사용자 id) |
+| `access` | 사용자 id | `role: "teacher"`, `at`, `by`(승인한 관리자 id) — 관리자만 쓰기 |
+| `requests` | 사용자 id | `at` — 본인만 자기 요청을 쓰고, 관리자만 전체를 읽음 |
+
+`records.updatedBy`도 사용자 id다.
 
 - 상태 값은 한국어 문자열 `출석`, `결석`, `학원`, `외박`이다.
 - 교시 키 `p1`/`p2`는 `PERIODS`에서 화면 이름과 연결된다.
