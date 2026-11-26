@@ -114,6 +114,16 @@ td.name { font-weight: 600; white-space: nowrap; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 9;
   background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 14px; }
 @media (prefers-reduced-motion: no-preference) { .toast { animation: up .2s ease-out; } @keyframes up { from { opacity: 0; transform: translate(-50%, 8px); } } }
+.who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-weight: 600; }
+.who-btn { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 999px; padding: 3px 12px; font-size: 13px; opacity: .9; }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.tbtn { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; text-align: left; background: var(--bg); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 14px 16px; font-size: 17px; font-weight: 700; min-width: 0; }
+.tbtn span { font-size: 13px; font-weight: 500; color: var(--muted); }
+button.tbtn:hover { border-color: var(--accent); background: var(--accent-weak); }
+.tbtn.managing { align-items: center; font-size: 15px; }
+.tbtn.managing .btn { padding: 4px 10px; font-size: 13px; }
+#new-teacher { flex: 1 1 160px; }
 .stu-row input[type=number] { width: 64px; }
 .stu-row input[type=text] { flex: 1 1 120px; }
 </style>
@@ -134,11 +144,15 @@ const DOW = ['일','월','화','수','목','금','토'];
 // ---------- state ----------
 const S = {
   db: null, ready: false, offline: false, readOnly: false,
-  students: [], leaves: [], recs: {}, // recs[date][cls] = {marks:{sid:{p1,p2}}, updatedAt}
+  students: [], leaves: [], teachers: [], teachersLoaded: false,
+  recs: {}, // recs[date][cls] = {marks:{sid:{p1,p2}}, updatedAt, updatedBy}
   subs: {}, subOrder: [],
 };
+function loadTeacher() { try { return localStorage.getItem('teacher') || ''; } catch (e) { return ''; } }
+function storeTeacher(n) { try { if (n) localStorage.setItem('teacher', n); else localStorage.removeItem('teacher'); } catch (e) {} }
 const ui = {
   view: 'home', date: today(), cls: 1, period: 'p1', absCls: 0,
+  teacher: loadTeacher(), newTeacher: '', manageT: false,
   editTab: 'day', stuCls: 1, acaCls: 1, leaveCls: 1, leaveSid: '', leaveFrom: today(), leaveTo: today(), leaveMemo: '',
   draft: null, draftKey: '', dirty: false, armed: '', bulk: '', editDraft: null, editKey: '', editDirty: false,
 };
@@ -224,6 +238,10 @@ async function boot() {
     S.leaves = snap.docs.map(d => { const v = d.data() || {}; return { id: d.id, sid: String(v.sid || ''), from: String(v.from || ''), to: String(v.to || ''), memo: String(v.memo || '') }; });
     if (!snap.metadata.fromCache) loadedLv = true; done();
   }, () => { loadedLv = true; done(); });
+  db.collection('teachers').onSnapshot(snap => {
+    S.teachers = snap.docs.map(d => ({ id: d.id, name: String((d.data() || {}).name || '') })).filter(t => t.name).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    if (!snap.metadata.fromCache) S.teachersLoaded = true; scheduleRender();
+  }, () => { S.teachersLoaded = true; scheduleRender(); });
   watchDate(today());
   render();
 }
@@ -249,7 +267,7 @@ async function saveMarks(date, cls, patch) {
     for (const [p, v] of Object.entries(ps)) { if (v) marks[sid][p] = v; else delete marks[sid][p]; }
     if (!Object.keys(marks[sid]).length) delete marks[sid];
   }
-  await ref.set({ date, cls, marks, updatedAt: Date.now() });
+  await ref.set({ date, cls, marks, updatedAt: Date.now(), updatedBy: ui.teacher });
 }
 
 // ---------- routing ----------
@@ -263,12 +281,47 @@ function render() {
   const app = document.getElementById('app'); const bar = document.getElementById('bar');
   app.replaceChildren(); bar.replaceChildren();
   const v = ui.view;
+  if (!ui.teacher && !S.noDb) { vLogin(app); return; }
   if (v !== 'home') app.append(h('div', { class: 'top' }, h('button', { class: 'back', onclick: () => go('home') }, '← 처음으로'),
-    h('h2', null, { check: '자습현황 체크하기', absent: '결석자 확인', edit: '자습일지 수정하기', leave: '외박 설정하기' }[v])));
+    h('h2', { style: 'flex:1;min-width:0' }, { check: '자습현황 체크하기', absent: '결석자 확인', edit: '자습일지 수정하기', leave: '외박 설정하기' }[v]),
+    ui.teacher ? h('span', { class: 'muted', style: 'font-size:13px;white-space:nowrap' }, ui.teacher + ' 선생님') : null));
   if (S.noDb) app.append(h('div', { class: 'notice' }, '저장소에 연결할 수 없습니다. claude.ai에 로그인한 상태로 이 페이지를 열어 주세요.'));
   else if (S.offline) app.append(h('div', { class: 'notice' }, '서버에 아직 연결되지 않았습니다. 인터넷 연결을 확인하세요. 표시된 내용이 최신이 아닐 수 있습니다.'));
   if (S.readOnly) app.append(h('div', { class: 'notice info' }, '보기 전용입니다. 기록을 저장하려면 이 페이지를 공유한 사람에게 편집 권한(참여자 이상)을 요청하세요.'));
   ({ home: vHome, check: vCheck, absent: vAbsent, edit: vEdit, leave: vLeave })[v](app, bar);
+}
+
+// ----- login (선생님 선택) -----
+function login(name) { ui.teacher = name; storeTeacher(name); ui.manageT = false; ui.armed = ''; render(); toast(name + ' 선생님, 환영합니다'); }
+function logout() { ui.teacher = ''; storeTeacher(''); go('home'); render(); }
+function vLogin(app) {
+  app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~8반'), h('h1', null, '2026 2학년 자습일지'),
+    h('div', { class: 'today tnum' }, '오늘 ' + fmt(today()))));
+  const panel = h('div', { class: 'panel' }, h('div', null, h('h3', { style: 'font-size:18px' }, '선생님을 선택하세요'),
+    h('div', { class: 'muted', style: 'font-size:13px' }, '선택한 이름은 이 기기에 기억되고, 저장한 기록에 "누가 체크했는지" 함께 남습니다.')));
+  if (!S.teachersLoaded && !S.offline) panel.append(h('p', { class: 'muted', style: 'margin:0' }, '선생님 명단을 불러오는 중…'));
+  else if (!S.teachers.length) panel.append(h('div', { class: 'notice info' }, '아직 등록된 선생님이 없습니다. 아래에 이름을 입력해 추가하세요.'));
+  else panel.append(h('div', { class: 'tgrid' }, S.teachers.map(t => {
+    if (!ui.manageT) return h('button', { class: 'tbtn', onclick: () => login(t.name) }, t.name, h('span', null, '선생님'));
+    const armed = ui.armed === t.id;
+    return h('div', { class: 'tbtn managing' }, t.name, h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
+      if (!armed) { ui.armed = t.id; render(); return; } ui.armed = ''; guarded(() => S.db.collection('teachers').doc(t.id).delete(), t.name + ' 선생님을 명단에서 뺐습니다');
+    } }, armed ? '정말 삭제' : '삭제'));
+  })));
+  app.append(panel);
+  const inp = h('input', { type: 'text', id: 'new-teacher', placeholder: '예: 김민정', value: ui.newTeacher, maxlength: 20, oninput: e => ui.newTeacher = e.target.value, disabled: S.readOnly });
+  const add = async () => {
+    const name = ui.newTeacher.trim();
+    if (!name) { toast('이름을 입력하세요'); return; }
+    if (S.teachers.some(t => t.name === name)) { ui.newTeacher = ''; login(name); return; }
+    const ok = await guarded(() => S.db.collection('teachers').add({ name }));
+    if (ok) { ui.newTeacher = ''; login(name); }
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) add(); });
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'field' }, h('label', { for: 'new-teacher' }, '명단에 없으면 이름 추가'),
+    h('div', { class: 'row', style: 'align-items:stretch' }, inp, h('button', { class: 'btn primary', disabled: S.readOnly, onclick: add }, '추가하고 시작'))),
+    S.teachers.length ? h('div', null, h('button', { class: 'btn', onclick: () => { ui.manageT = !ui.manageT; ui.armed = ''; render(); } }, ui.manageT ? '관리 끝내기' : '선생님 명단 관리')) : null));
+  if (S.readOnly) app.append(h('div', { class: 'notice info' }, '보기 전용 권한이라 선생님을 추가할 수 없습니다. 명단에 있는 이름을 고르세요.'));
 }
 
 function noStudents(app) {
@@ -291,7 +344,8 @@ function classChips(cur, onpick, withAll) {
 // ----- home -----
 function vHome(app) {
   const t = today(); watchDate(t);
-  app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~8반'), h('h1', null, '2026 2학년 자습일지'), h('div', { class: 'today tnum' }, '오늘 ' + fmt(t))));
+  app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~8반'), h('h1', null, '2026 2학년 자습일지'), h('div', { class: 'today tnum' }, '오늘 ' + fmt(t)),
+    ui.teacher ? h('div', { class: 'who' }, h('span', null, ui.teacher + ' 선생님'), h('button', { class: 'who-btn', onclick: logout }, '선생님 바꾸기')) : null));
   if (S.ready && S.students.length) {
     const c = { 결석: new Set(), 학원: new Set(), 외박: new Set(), 미체크: 0 };
     S.students.forEach(s => PERIODS.forEach(p => { const st = effective(s, t, p.k); if (st && c[st]) c[st].add(s.id); if (!st) c.미체크++; }));
@@ -350,7 +404,7 @@ function vCheck(app, bar) {
 
   const r = S.recs[ui.date] && S.recs[ui.date][ui.cls];
   bar.append(h('div', { class: 'savebar' }, h('div', { class: 'in' },
-    h('span', { class: 'muted', style: 'font-size:13px' }, ui.dirty ? '저장하지 않은 변경이 있습니다' : r && r.updatedAt ? '마지막 저장 ' + new Date(r.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '아직 저장된 기록이 없습니다'),
+    h('span', { class: 'muted', style: 'font-size:13px' }, ui.dirty ? '저장하지 않은 변경이 있습니다' : r && r.updatedAt ? '마지막 저장 ' + new Date(r.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + (r.updatedBy ? ' · ' + r.updatedBy + ' 선생님' : '') : '아직 저장된 기록이 없습니다'),
     h('div', { class: 'row', style: 'gap:8px' },
       ui.dirty ? h('button', { class: 'btn', onclick: () => { ui.dirty = false; render(); } }, '되돌리기') : null,
       h('button', { class: 'btn primary', disabled: S.readOnly || !ui.dirty, onclick: async (e) => {
@@ -496,7 +550,7 @@ function vLeave(app) {
     h('div', { class: 'field' }, h('label', { for: 'lv-memo' }, '사유 (선택)'), h('input', { type: 'text', id: 'lv-memo', value: ui.leaveMemo, placeholder: '예: 가정 사정, 병원', oninput: e => ui.leaveMemo = e.target.value })),
     h('div', null, h('button', { class: 'btn primary', disabled: S.readOnly || !list.length, onclick: async () => {
       if (ui.leaveTo < ui.leaveFrom) { toast('종료일이 시작일보다 빠릅니다'); return; }
-      const ok = await guarded(() => S.db.collection('leaves').add({ sid: ui.leaveSid, from: ui.leaveFrom, to: ui.leaveTo, memo: ui.leaveMemo.trim() }), '외박이 등록되었습니다');
+      const ok = await guarded(() => S.db.collection('leaves').add({ sid: ui.leaveSid, from: ui.leaveFrom, to: ui.leaveTo, memo: ui.leaveMemo.trim(), by: ui.teacher }), '외박이 등록되었습니다');
       if (ok) { ui.leaveMemo = ''; render(); }
     } }, '외박 등록'))));
 
