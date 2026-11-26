@@ -4,77 +4,63 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 프로젝트 개요
 
-"2026 2학년 자습일지"는 2학년 1~8반의 야간자율학습(야자1·야자2) 출결을 기록하는 앱이다. 앱 전체가 `index.html` 한 파일로 되어 있다. CSS와 자바스크립트가 파일 안에 들어 있고, 빌드 과정이나 외부 라이브러리는 없다. 일반 웹사이트가 아니라 **claude.ai 아티팩트**로 동작한다. 요구사항은 `prd.md`에 있고, 화면 문구는 모두 한국어다.
+"2026 2학년 자습일지"는 2학년 1~8반의 야간자율학습(야자1·야자2) 출결을 기록하는 앱이다. 요구사항은 `prd.md`, 서비스 설정 방법은 `SETUP.md`에 있다. 화면 문구는 모두 한국어다.
 
-- 배포 주소: https://claude.ai/artifact/V5bD1mgEQBY1R2tzGtKcUK
-- 데이터는 아티팩트의 공유 데이터베이스(`db` 기능)에 저장된다. 그래서 `index.html`을 브라우저에서 바로 열면 "저장소에 연결할 수 없습니다" 안내만 나오고 데이터는 보이지 않는다.
+브랜치마다 구조가 다르다.
+- `main`, `login`: claude.ai 아티팩트 버전. 로그인과 저장 모두 claude.ai 기능을 쓴다. 배포 주소는 https://claude.ai/artifact/V5bD1mgEQBY1R2tzGtKcUK
+- `clerk`: 일반 웹사이트 버전. **Clerk**로 로그인하고, **Supabase**(Postgres)에 저장하고, **Vercel**에 정적 사이트로 올린다. 아래 설명은 이 브랜치 기준이다.
+
+## 파일
+
+- `index.html` — 앱 전체 (CSS와 스크립트 포함, 빌드 없음)
+- `config.js` — Clerk 공개 키, Supabase 주소·anon 키. 공개되어도 되는 값만 넣는다. service_role 키나 Clerk Secret 키는 절대 넣지 않는다.
+- `supabase/schema.sql` — 표, 행 단위 보안(RLS) 정책, 권한 함수, 실시간 반영 설정. 여러 번 실행해도 되게 작성되어 있다.
 
 ## 명령어
 
-- 스크립트 문법 검사 (이 밖의 린트나 테스트는 없음):
+- 내 컴퓨터에서 실행: `python -m http.server 8000` 후 http://localhost:8000
+- 스크립트 문법 검사 (린트·테스트는 없음):
   ```sh
   python -c "s=open('index.html',encoding='utf8').read(); open('/tmp/c.js','w',encoding='utf8').write(s.split('<script>')[1].split('</script>')[0])" && node --check /tmp/c.js
   ```
-  세션에 임시 작업 폴더(scratchpad)가 있으면 `/tmp` 대신 그 폴더를 쓴다.
-- 배포: Artifact 도구로 `index.html`을 게시하면서 `url: https://claude.ai/artifact/V5bD1mgEQBY1R2tzGtKcUK`를 넘겨야 같은 링크가 유지된다. 다시 배포할 때는 `capabilities`를 생략해야 기존 설정이 유지된다. 기능 설정은 다음과 같다.
-  ```json
-  {"db": {"rules": [
-     {"path": "access", "read": "view", "write": "admin"},
-     {"path": "requests", "read": "admin", "write": "admin"},
-     {"path": "requests/{self}", "read": "interact", "write": "interact"}]},
-   "user": {"scopes": ["profile"]}}
-  ```
-- 데이터 확인·입력: 같은 주소로 `ArtifactData` 도구를 쓴다. 컬렉션 구조는 아래 데이터 구조 항목에 있다.
-- 깃허브: https://github.com/woowuuk-lab/selfstudycheck (비공개, `main` 브랜치). `gh`는 `C:\Program Files\GitHub CLI\gh.exe`에 설치되어 있다.
+  `split('<script>')`는 속성이 없는 마지막 인라인 스크립트를 잡는다. 세션 임시 폴더가 있으면 `/tmp` 대신 쓴다.
+- DB 구조를 바꾸면 `supabase/schema.sql`을 고치고 Supabase SQL Editor에서 다시 실행한다.
+- 깃허브: https://github.com/woowuuk-lab/selfstudycheck (비공개). `gh`는 `C:\Program Files\GitHub CLI\gh.exe`에 있다.
 
 ## 구조
 
-파일은 아티팩트 페이지 규칙을 따른다.
-- `<html>`, `<head>`, `<body>` 태그를 쓰지 않는다. 게시할 때 플랫폼이 감싼다.
-- 맨 앞에 `<title>`을 둔다.
-- 색은 모두 `:root`의 CSS 변수로 정의하고, 다크 모드 값은 `prefers-color-scheme` 블록과 `[data-theme="dark"]`에서 다시 정의한다.
+외부 라이브러리는 jsDelivr에서 버전을 고정해 불러온다: `@supabase/supabase-js@2.119.0`(UMD, `window.supabase`), `@clerk/ui@1.46.0`(로그인 창, `window.__internal_ClerkUICtor`를 만들어 `Clerk.load({ ui: { ClerkUI } })`에 넘김), `@clerk/clerk-js@6.48.0`(`boot`에서 동적으로 불러와 `window.Clerk`), `@clerk/localizations@4.28.0`의 `koKR`(ESM 동적 import).
 
-스크립트는 즉시 실행 함수(IIFE) 하나로 되어 있다.
+스크립트는 즉시 실행 함수(IIFE) 하나다.
 
-- **상태**: `S`에는 서버 데이터가 있다(`students`, `leaves`, `recs[날짜][반]`, 날짜별 구독). `ui`에는 화면 상태와 아직 저장하지 않은 수정 내용이 있다. 체크 화면은 `draft`/`dirty`, 날짜·교시별 수정 화면은 `editDraft`/`editDirty`를 쓴다.
-- **로그인·권한** (`boot`, `updateGate`, `vGate`, `vAdmin`):
-  - 로그인은 claude.ai 계정 그대로다. `user.me()`로 id·이름을 얻고, id가 없으면 로그인 안내만 보인다.
-  - 관리자 = 소유자 또는 공유 메뉴 편집자(`me.isOwner || me.canEdit`). 관리자가 아니면 `access/{내 id}` 문서가 있어야 `S.gate = 'ok'`가 되고, 그때 `startData()`가 학생·외박·기록 구독을 시작한다.
-  - 권한이 없는 사람은 `requests/{내 id}`에 접근 요청을 쓰고, 관리자 모드에서 승인(`grant`)하면 `access`에 기록된다. `user.search()`로 직접 찾아 권한을 줄 수도 있다.
-  - 사람은 id로만 저장하고 이름은 `nameOf(id)`가 `user.profiles()`로 그때그때 조회한다. 이름을 db에 저장하지 않는다.
-  - 이 문은 화면을 가리는 것이다. 공유를 받은 사람은 db 규칙상 `students`·`records`를 읽을 수 있으므로, 진짜 접근 제한은 공유 메뉴가 맡는다.
-- **데이터 불러오기** (`startData`):
-  - `claude.use('db')`와 `claude.use('user')`로 기능을 가져온다.
-  - `students`와 `leaves`는 컬렉션 전체를 한 번씩만 구독한다.
-  - `records`는 `watchDate(date)`가 날짜별로 구독한다(`where('date','==',date)`). 최대 6개 날짜까지만 유지하고 오늘 날짜는 항상 남긴다.
-  - 10초 안에 응답이 없으면 연결 실패 안내를 띄운다.
-  - `user.can('data.write') === false`이거나 저장이 `invalid_argument`로 거부되면 보기 전용 모드가 된다.
-- **화면 그리기**: `render()`가 `#app`과 하단 고정 저장 바 `#bar`를 `h()` 함수로 처음부터 다시 만든다. 사용자 데이터는 모두 텍스트 노드로 넣고 innerHTML은 쓰지 않는다. 데이터 변경 알림은 `scheduleRender()`를 거친다. 입력칸에 글자를 입력하는 중이면 다시 그리기를 미뤄서 입력이 끊기지 않게 한다.
-- **화면 이동**: 주소의 해시로 화면을 바꾼다. 화면은 `home`, `check`, `absent`, `edit`, `leave` 다섯 개이고, `edit`에는 `day`, `academy`, `students` 탭이 있다.
-- **상태 결정 규칙** (핵심 로직이므로 모든 화면에서 똑같이 지킨다): `effective(stu, date, p)`는 저장된 기록 값을 먼저 쓴다. 없으면 `autoStatus`를 쓴다. `autoStatus`는 날짜가 외박 기간 안이면 외박, 요일·교시가 `student.academy`와 맞으면 학원을 돌려준다. 둘 다 아니면 미체크다. 자동 상태는 `records`에 **절대 저장하지 않는다**. 그래야 학원 일정이나 외박을 나중에 바꿨을 때, 저장된 값이 없는 칸에 바로 반영된다.
-- **저장**:
-  - `saveMarks(date, cls, patch)`는 현재 기록에 수정 내용을 합친 뒤 `records/{날짜}_c{반}` 문서 전체를 `set`한다. 수정 내용의 값이 null이면 그 칸을 지운다.
-  - 모든 저장은 `guarded()`를 거친다. 이 함수가 보기 전용 확인, 오류 알림, 권한 하향을 맡는다.
-  - 학원 일정은 학생 문서를 직접 `update`한다.
+- **상태**: `S`에는 서버 데이터와 로그인 정보가 있다(`students`, `leaves`, `recs[날짜][반]`, `members`, `requests`, `me`, `gate`). `ui`에는 화면 상태와 저장 전 수정 내용이 있다. 체크 화면은 `draft`/`dirty`, 날짜·교시별 수정은 `editDraft`/`editDirty`를 쓴다.
+- **로그인·권한** (`boot` → `refreshGate`):
+  - Clerk를 불러오고 `Clerk.addListener`로 로그인 사용자가 바뀌면 상태를 비우고 `refreshGate()`를 부른다.
+  - Supabase 클라이언트는 `accessToken: () => Clerk.session.getToken()`으로 만든다. Supabase가 Clerk를 Third-Party Auth로 믿고, RLS에서 `auth.jwt()->>'sub'`(Clerk 사용자 id)로 사람을 구분한다.
+  - `members`에 내 줄이 있으면 `gate='ok'`가 되고 `startData()`가 데이터를 불러온다. 없으면 `pending`이 되어 접근 요청 화면이 나온다. 관리자가 한 명도 없으면 `claim_first_admin` RPC로 첫 관리자가 될 수 있다.
+  - 권한 검사는 **DB의 RLS가 진짜로 막는다**. 승인되지 않은 사람은 `students`·`records`·`leaves`를 읽을 수도 없다. 화면의 문은 안내일 뿐이다.
+- **데이터 불러오기**: `loadStudents`, `loadLeaves`, `loadRecords(date)`가 표를 통째로 다시 읽는다. `watchDate(date)`는 화면에 필요한 날짜의 기록을 한 번 읽어 캐시한다(최대 8개 날짜). `startRealtime()`은 `postgres_changes` 채널 하나로 변경을 받아, 바뀐 표만 300ms 묶어서 다시 읽는다.
+- **화면 그리기**: `render()`가 `#app`과 하단 저장 바 `#bar`를 `h()`로 처음부터 다시 만든다. 사용자 데이터는 텍스트 노드로만 넣는다. 다시 그리기는 `scheduleRender()`를 거치고, 텍스트 입력 중이면 미룬다. Clerk 로그인 창(`signInEl`)은 한 번만 만들어 다시 붙인다.
+- **화면 이동**: 해시로 바꾼다. 화면은 `home`, `check`, `absent`, `edit`(탭 `day`/`academy`/`students`), `leave`, `admin`(관리자만).
+- **상태 결정 규칙** (모든 화면에서 똑같이): `effective(stu, date, p)`는 저장된 기록 값을 먼저 쓰고, 없으면 `autoStatus`(외박 기간이면 외박, 요일·교시가 `academy`와 맞으면 학원), 그것도 없으면 미체크다. 자동 상태는 `records`에 **저장하지 않는다**.
+- **저장**: 모든 쓰기는 `guarded()`를 거친다(오류 알림, 성공 시 다시 그리기). 학생·외박은 `API` 객체, 출결은 `saveMarks(date, cls, patch)`가 `records`의 (날짜, 반) 한 줄을 upsert한다. patch 값이 null이면 그 칸을 지운다. 쓰기 뒤에는 해당 표를 다시 읽는다.
 
-## 데이터 구조 (`db`)
+## 데이터 구조 (Supabase)
 
-| 컬렉션 | 문서 ID | 필드 |
+| 표 | 기본 키 | 열 |
 |---|---|---|
-| `students` | 자동 생성 | `cls`, `no`, `name`, `academy: {days:[0~6, 0=일], periods:["p1","p2"]}` |
-| `records` | `YYYY-MM-DD_c{반}` | `date`, `cls`, `marks: {학생ID: {p1?, p2?}}`, `updatedAt` |
-| `leaves` | 자동 생성 | `sid`, `from`, `to` (YYYY-MM-DD, 종료일 포함), `memo`, `by`(사용자 id) |
-| `access` | 사용자 id | `role: "teacher"`, `at`, `by`(승인한 관리자 id) — 관리자만 쓰기 |
-| `requests` | 사용자 id | `at` — 본인만 자기 요청을 쓰고, 관리자만 전체를 읽음 |
+| `members` | `user_id`(Clerk id) | `name`, `email`, `role`(`teacher`/`admin`), `approved_at`, `approved_by` |
+| `requests` | `user_id` | `name`, `email`, `requested_at` |
+| `students` | `id`(uuid) | `cls`, `no`, `name`, `academy` jsonb `{days:[0~6, 0=일], periods:["p1","p2"]}` |
+| `leaves` | `id`(uuid) | `sid`→students(삭제 시 같이 삭제), `from_date`, `to_date`(포함), `memo`, `created_by` |
+| `records` | (`date`, `cls`) | `marks` jsonb `{학생id: {p1?, p2?}}`, `updated_at`, `updated_by` |
 
-`records.updatedBy`도 사용자 id다.
+RLS 요약: 데이터 표 3개는 `is_member()`만 읽기·쓰기. `members`는 본인 또는 회원이 읽고 관리자만 쓴다. 관리자는 한 명뿐이다(`members_one_admin` 고유 색인). 앱에서는 관리자를 내리거나 지울 수 없다(`keep_admin` 트리거). 관리자를 바꿀 때는 Supabase Table Editor에서 직접 고친다. `requests`는 본인이 넣고(회원이 아닐 때만) 본인·관리자가 읽고 지운다.
 
-- 상태 값은 한국어 문자열 `출석`, `결석`, `학원`, `외박`이다.
-- 교시 키 `p1`/`p2`는 `PERIODS`에서 화면 이름과 연결된다.
-- `CLASSES`나 `PERIODS`를 바꾸면 앱 전체가 바뀐다. 하지만 이미 저장된 기록은 예전 키 그대로 남는다.
+- 상태 값은 한국어 문자열 `출석`, `결석`, `학원`, `외박`이다. 교시 키 `p1`/`p2`는 `PERIODS`에서 화면 이름과 연결된다.
+- 화면에서 쓰는 외박 필드 이름은 `from`/`to`이고, DB 열 이름은 `from_date`/`to_date`다. 변환은 `loadLeaves`와 `API.addLeave`가 한다.
 
 ## 제약 사항
 
-- 아티팩트 화면에서는 `alert`, `confirm`, `prompt`가 동작하지 않는다. 그래서 삭제처럼 되돌릴 수 없는 동작은 화면 안에서 두 번 누르는 "정말 삭제" 방식으로 확인한다(`ui.armed`).
-- 다른 사람이 데이터를 저장하려면 아티팩트 공유 메뉴에서 참여자(Contributor) 이상 권한을 받아야 한다.
 - 사용자에게 보내는 답변, 커밋 메시지, 문서는 한국어로만 쓴다.
+- 삭제처럼 되돌릴 수 없는 동작은 화면 안에서 두 번 누르는 "정말 삭제" 방식으로 확인한다(`ui.armed`).

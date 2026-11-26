@@ -1,0 +1,143 @@
+-- 2026 2학년 자습일지 — Supabase 데이터베이스 설정
+-- Supabase 대시보드 → SQL Editor에 전체를 붙여넣고 Run 하세요. 여러 번 실행해도 됩니다.
+-- 로그인은 Clerk가 맡고, Supabase는 Clerk 세션 토큰의 sub(사용자 id)로 사람을 구분합니다.
+
+-- ---------- 표 ----------
+create table if not exists public.members (
+  user_id     text primary key,
+  name        text not null default '',
+  email       text not null default '',
+  role        text not null check (role in ('teacher', 'admin')),
+  approved_at timestamptz not null default now(),
+  approved_by text
+);
+
+create table if not exists public.requests (
+  user_id      text primary key default (auth.jwt() ->> 'sub'),
+  name         text not null default '',
+  email        text not null default '',
+  requested_at timestamptz not null default now()
+);
+
+create table if not exists public.students (
+  id         uuid primary key default gen_random_uuid(),
+  cls        int  not null check (cls between 1 and 8),
+  no         int  not null check (no > 0),
+  name       text not null,
+  academy    jsonb,                       -- {"days":[0-6, 0=일], "periods":["p1","p2"]}
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.leaves (
+  id         uuid primary key default gen_random_uuid(),
+  sid        uuid not null references public.students(id) on delete cascade,
+  from_date  date not null,
+  to_date    date not null,
+  memo       text not null default '',
+  created_by text default (auth.jwt() ->> 'sub'),
+  check (to_date >= from_date)
+);
+
+create table if not exists public.records (
+  date       date not null,
+  cls        int  not null check (cls between 1 and 8),
+  marks      jsonb not null default '{}'::jsonb, -- {"학생id": {"p1": "출석", "p2": "결석"}}
+  updated_at timestamptz not null default now(),
+  updated_by text default (auth.jwt() ->> 'sub'),
+  primary key (date, cls)
+);
+
+-- ---------- 권한 확인 함수 ----------
+create or replace function public.is_member() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from members where user_id = auth.jwt() ->> 'sub');
+$$;
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from members where user_id = auth.jwt() ->> 'sub' and role = 'admin');
+$$;
+
+create or replace function public.has_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from members where role = 'admin');
+$$;
+
+-- 관리자가 한 명도 없을 때만, 부른 사람을 첫 관리자로 등록
+create or replace function public.claim_first_admin(p_name text, p_email text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare me text := auth.jwt() ->> 'sub';
+begin
+  if me is null then return false; end if;
+  lock table members in exclusive mode;
+  if exists (select 1 from members where role = 'admin') then return false; end if;
+  insert into members (user_id, name, email, role, approved_by)
+  values (me, coalesce(p_name, ''), coalesce(p_email, ''), 'admin', me)
+  on conflict (user_id) do update set role = 'admin';
+  delete from requests where user_id = me;
+  return true;
+end $$;
+
+revoke all on function public.claim_first_admin(text, text) from public, anon;
+grant execute on function public.claim_first_admin(text, text) to authenticated;
+grant execute on function public.has_admin() to authenticated;
+
+-- ---------- 관리자는 한 명만 ----------
+-- 관리자 줄은 두 개 이상 생길 수 없다.
+create unique index if not exists members_one_admin on public.members (role) where role = 'admin';
+
+-- 관리자를 선생님으로 내리거나 지울 수 없다. (관리자가 없어지면 아무나 첫 관리자가 될 수 있기 때문)
+-- 관리자를 바꿔야 하면 Supabase Table Editor에서 직접 고친다(그곳은 이 트리거를 거치지 않는 postgres 권한).
+create or replace function public.keep_admin() returns trigger
+language plpgsql as $$
+begin
+  if current_user in ('authenticated', 'anon') and old.role = 'admin'
+     and (tg_op = 'DELETE' or new.role <> 'admin' or new.user_id <> old.user_id) then
+    raise exception '관리자는 바꾸거나 지울 수 없습니다';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+
+drop trigger if exists members_keep_admin on public.members;
+create trigger members_keep_admin before update or delete on public.members
+  for each row execute function public.keep_admin();
+
+-- ---------- 행 단위 보안(RLS) ----------
+alter table public.members  enable row level security;
+alter table public.requests enable row level security;
+alter table public.students enable row level security;
+alter table public.leaves   enable row level security;
+alter table public.records  enable row level security;
+
+grant select, insert, update, delete on public.members, public.requests, public.students, public.leaves, public.records to authenticated;
+revoke all on public.members, public.requests, public.students, public.leaves, public.records from anon;
+
+drop policy if exists members_read  on public.members;
+drop policy if exists members_write on public.members;
+create policy members_read  on public.members for select to authenticated using (user_id = auth.jwt() ->> 'sub' or public.is_member());
+create policy members_write on public.members for all    to authenticated using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists requests_read   on public.requests;
+drop policy if exists requests_insert on public.requests;
+drop policy if exists requests_delete on public.requests;
+create policy requests_read   on public.requests for select to authenticated using (user_id = auth.jwt() ->> 'sub' or public.is_admin());
+create policy requests_insert on public.requests for insert to authenticated with check (user_id = auth.jwt() ->> 'sub' and not public.is_member());
+create policy requests_delete on public.requests for delete to authenticated using (user_id = auth.jwt() ->> 'sub' or public.is_admin());
+
+drop policy if exists students_all on public.students;
+drop policy if exists leaves_all   on public.leaves;
+drop policy if exists records_all  on public.records;
+create policy students_all on public.students for all to authenticated using (public.is_member()) with check (public.is_member());
+create policy leaves_all   on public.leaves   for all to authenticated using (public.is_member()) with check (public.is_member());
+create policy records_all  on public.records  for all to authenticated using (public.is_member()) with check (public.is_member());
+
+-- ---------- 실시간 반영 ----------
+do $$
+declare t text;
+begin
+  foreach t in array array['members', 'requests', 'students', 'leaves', 'records'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;

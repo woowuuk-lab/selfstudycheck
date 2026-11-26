@@ -1,5 +1,9 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2026 2학년 자습일지</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
@@ -24,7 +28,7 @@
   --ok: #62cf96; --ok-bg: #163828; --bad: #f08a7e; --bad-bg: #43201c;
   --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; color-scheme: dark; }
 
-body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5;
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .wrap { max-width: 760px; margin: 0 auto; padding-block: 20px 120px; display: flex; flex-direction: column; gap: 18px; }
 h1, h2, h3 { margin: 0; text-wrap: balance; }
@@ -120,17 +124,25 @@ td.name { font-weight: 600; white-space: nowrap; }
 .me-row { display: flex; align-items: center; gap: 12px; }
 .me-row .avatar { width: 40px; height: 40px; }
 .admin-tile { border-style: dashed; }
-#admin-search { width: 100%; box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); }
+span.avatar { display: inline-block; }
+.me-row .grow { flex: 1; min-width: 0; }
+.clerk-box { display: flex; justify-content: center; }
+.cover .who-btn { margin-left: auto; }
 .stu-row input[type=number] { width: 64px; }
 .stu-row input[type=text] { flex: 1 1 120px; }
 </style>
-
+</head>
+<body>
 <div class="wrap" id="app">
   <div class="cover"><div class="eyebrow">2026학년도 · 2학년</div><h1>2026 2학년 자습일지</h1><div class="today">불러오는 중…</div></div>
 </div>
 <div id="bar"></div>
 <div id="toast" class="toast" hidden></div>
 
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script>
 (() => {
 const CLASSES = [1,2,3,4,5,6,7,8];
@@ -139,16 +151,16 @@ const STATUSES = ['출석', '결석', '학원', '외박'];
 const DOW = ['일','월','화','수','목','금','토'];
 
 // ---------- state ----------
+const CFG = window.APP_CONFIG || {};
 const S = {
-  db: null, ready: false, offline: false, readOnly: false,
+  sb: null, clerk: null, ready: false, offline: false, readOnly: false, setupError: '',
   students: [], leaves: [],
-  recs: {}, // recs[date][cls] = {marks:{sid:{p1,p2}}, updatedAt, updatedBy(사용자 id)}
-  subs: {}, subOrder: [],
+  recs: {}, // recs[date][cls] = {marks:{sid:{p1,p2}}, updatedAt(ms), updatedBy(사용자 id)}
+  recDates: {}, // date -> {loaded}
   // 로그인·권한
-  user: null, me: null, isAdmin: false,
+  me: null, isAdmin: false,
   gate: 'loading', // loading | signedout | pending | ok
-  access: {}, accessLoaded: false, requests: [], myReq: null, dataStarted: false,
-  names: {}, nameAsked: new Set(),
+  members: {}, requests: [], myReq: null, hasAdmin: true, dataStarted: false,
 };
 const ui = {
   view: 'home', date: today(), cls: 1, period: 'p1', absCls: 0,
@@ -191,9 +203,9 @@ function autoStatus(stu, date, p) {
 }
 function recMark(date, cls, sid, p) { const r = S.recs[date] && S.recs[date][cls]; const m = r && r.marks && r.marks[sid]; return (m && m[p]) || null; }
 function effective(stu, date, p) { return recMark(date, stu.cls, stu.id, p) || autoStatus(stu, date, p); }
-function recLoaded(date) { return !!(S.subs[date] && S.subs[date].loaded); }
+function recLoaded(date) { return !!(S.recDates[date] && S.recDates[date].loaded); }
 
-// ---------- data ----------
+// ---------- 다시 그리기 ----------
 let renderPending = false;
 function scheduleRender() {
   const a = document.activeElement;
@@ -202,109 +214,148 @@ function scheduleRender() {
 }
 document.addEventListener('focusout', () => { if (renderPending) { renderPending = false; setTimeout(render, 0); } });
 
+// ---------- Supabase 읽기 ----------
+function q(res) { if (res.error) throw res.error; return res.data; }
+async function loadStudents() {
+  const rows = q(await S.sb.from('students').select('id, cls, no, name, academy'));
+  S.students = rows.map(v => ({ id: v.id, cls: Number(v.cls) || 0, no: Number(v.no) || 0, name: String(v.name || ''), academy: v.academy || null }));
+}
+async function loadLeaves() {
+  const rows = q(await S.sb.from('leaves').select('id, sid, from_date, to_date, memo'));
+  S.leaves = rows.map(v => ({ id: v.id, sid: v.sid, from: v.from_date, to: v.to_date, memo: String(v.memo || '') }));
+}
+async function loadRecords(date) {
+  const rows = q(await S.sb.from('records').select('date, cls, marks, updated_at, updated_by').eq('date', date));
+  const byCls = {};
+  rows.forEach(v => { byCls[v.cls] = { marks: v.marks || {}, updatedAt: Date.parse(v.updated_at), updatedBy: v.updated_by }; });
+  S.recs[date] = byCls;
+  S.recDates[date] = { loaded: true };
+}
 function watchDate(date) {
-  if (!S.db || S.subs[date]) return;
-  const entry = { loaded: false, unsub: null };
-  S.subs[date] = entry; S.subOrder.push(date);
-  entry.unsub = S.db.collection('records').where('date', '==', date).onSnapshot(snap => {
-    const byCls = {};
-    snap.docs.forEach(d => { const v = d.data(); if (v) byCls[v.cls] = v; });
-    S.recs[date] = byCls;
-    if (!snap.metadata.fromCache) entry.loaded = true;
-    scheduleRender();
-  }, () => { entry.loaded = true; scheduleRender(); });
-  while (S.subOrder.length > 6) { const old = S.subOrder.shift(); if (old === today()) { S.subOrder.push(old); continue; } const e = S.subs[old]; if (e) e.unsub(); delete S.subs[old]; delete S.recs[old]; }
+  if (!S.sb || S.gate !== 'ok' || S.recDates[date]) return;
+  S.recDates[date] = { loaded: false };
+  loadRecords(date).catch(() => { S.recDates[date] = { loaded: true }; }).finally(scheduleRender);
+  const keep = Object.keys(S.recDates);
+  if (keep.length > 8) keep.filter(d => d !== today() && d !== date).slice(0, keep.length - 8).forEach(d => { delete S.recDates[d]; delete S.recs[d]; });
+}
+async function loadMembers() {
+  const rows = q(await S.sb.from('members').select('user_id, name, email, role, approved_at, approved_by'));
+  const m = {}; rows.forEach(v => { m[v.user_id] = v; }); S.members = m;
+}
+async function loadRequests() {
+  const rows = q(await S.sb.from('requests').select('user_id, name, email, requested_at').order('requested_at'));
+  S.requests = rows.map(v => ({ id: v.user_id, name: v.name, email: v.email, at: Date.parse(v.requested_at) }));
+  S.myReq = S.requests.find(r => r.id === S.me.id) || null;
 }
 
-// ---------- 사용자 이름 (id만 저장하고 이름은 화면에 그릴 때 조회) ----------
-let nameTimer = null;
 function nameOf(id) {
   if (!id) return '';
-  if (id === (S.me && S.me.id)) return S.me.name || '나';
-  if (!(id in S.names) && !S.nameAsked.has(id) && S.user) {
-    S.nameAsked.add(id);
-    clearTimeout(nameTimer);
-    nameTimer = setTimeout(async () => {
-      const ids = [...S.nameAsked].filter(x => !(x in S.names));
-      if (!ids.length) return;
-      const ps = await S.user.profiles(ids);
-      ids.forEach(x => { S.names[x] = (ps[x] && ps[x].name) || ''; });
-      scheduleRender();
-    }, 0);
-  }
-  return S.names[id] || '이름 확인 중';
+  if (S.me && id === S.me.id) return S.me.name || '나';
+  const m = S.members[id] || S.requests.find(r => r.id === id);
+  return (m && (m.name || m.email)) || '알 수 없는 사용자';
 }
 
 // ---------- 로그인·권한 ----------
-function updateGate() {
-  if (!S.me || !S.me.id) { S.gate = 'signedout'; return; }
-  const allowed = S.isAdmin || !!S.access[S.me.id];
-  if (!allowed) { S.gate = S.accessLoaded ? 'pending' : 'loading'; return; }
-  S.gate = 'ok';
-  if (!S.dataStarted) startData();
+async function refreshGate() {
+  if (!S.clerk.user) { S.me = null; S.gate = 'signedout'; render(); return; }
+  const u = S.clerk.user;
+  S.me = { id: u.id, name: u.fullName || u.username || (u.primaryEmailAddress && u.primaryEmailAddress.emailAddress) || '', email: (u.primaryEmailAddress && u.primaryEmailAddress.emailAddress) || '', avatarUrl: u.imageUrl || '' };
+  try {
+    await Promise.all([loadMembers(), loadRequests()]);
+    startRealtime(); // 승인 대기 중에도 승인되는 순간 화면이 열리도록
+    const mine = S.members[S.me.id];
+    S.isAdmin = !!(mine && mine.role === 'admin');
+    if (mine) { S.gate = 'ok'; if (!S.dataStarted) await startData(); }
+    else { S.gate = 'pending'; S.hasAdmin = !!q(await S.sb.rpc('has_admin')); }
+    S.offline = false;
+  } catch (e) {
+    console.error(e);
+    S.setupError = '데이터베이스에 연결하지 못했습니다. Clerk와 Supabase 연결 설정(SETUP.md)을 확인하세요.';
+  }
+  render();
+}
+
+let realtimeOn = false;
+function startRealtime() {
+  if (realtimeOn) return; realtimeOn = true;
+  const timers = {};
+  const later = (key, fn) => { clearTimeout(timers[key]); timers[key] = setTimeout(async () => { try { await fn(); } catch (e) { console.error(e); } scheduleRender(); }, 300); };
+  S.sb.channel('all-changes')
+    .on('postgres_changes', { event: '*', schema: 'public' }, payload => {
+      const t = payload.table;
+      if (t === 'students') later('students', loadStudents);
+      else if (t === 'leaves') later('leaves', loadLeaves);
+      else if (t === 'records') later('records', () => Promise.all(Object.keys(S.recDates).map(loadRecords)));
+      else if (t === 'members' || t === 'requests') later('gate', refreshGate);
+    })
+    .subscribe();
+}
+
+async function startData() {
+  S.dataStarted = true;
+  const timer = setTimeout(() => { if (!S.ready) { S.offline = true; render(); } }, 10000);
+  try { await Promise.all([loadStudents(), loadLeaves(), loadRecords(today())]); S.ready = true; S.offline = false; }
+  catch (e) { console.error(e); S.offline = true; }
+  clearTimeout(timer);
+}
+
+function loadScript(src, attrs) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous'; Object.entries(attrs || {}).forEach(([k, v]) => s.setAttribute(k, v)); s.onload = res; s.onerror = () => rej(new Error('불러오기 실패: ' + src)); document.head.append(s); });
 }
 
 async function boot() {
   render();
-  let db = null, user = null;
-  try { db = await window.claude?.use?.('db'); } catch (e) { db = null; }
-  try { user = await window.claude?.use?.('user'); } catch (e) { user = null; }
-  if (!db || !user) { S.noDb = true; render(); return; }
-  S.db = db; S.user = user;
-  S.me = await user.me();
-  S.isAdmin = !!(S.me.isOwner || S.me.canEdit);
-  try { const can = await user.can('data.write'); if (can === false) S.readOnly = true; } catch (e) {}
-  if (!S.me.id) { updateGate(); render(); return; }
-  const gateTimer = setTimeout(() => { if (!S.accessLoaded) { S.offline = true; render(); } }, 10000);
-  db.collection('access').onSnapshot(snap => {
-    const m = {}; snap.docs.forEach(d => { const v = d.data(); if (v) m[d.id] = v; });
-    S.access = m;
-    if (!snap.metadata.fromCache) { S.accessLoaded = true; S.offline = false; clearTimeout(gateTimer); }
-    updateGate(); scheduleRender();
-  }, () => { S.accessLoaded = true; clearTimeout(gateTimer); updateGate(); scheduleRender(); });
-  if (S.isAdmin) {
-    db.collection('requests').onSnapshot(snap => {
-      S.requests = snap.docs.map(d => ({ id: d.id, at: Number((d.data() || {}).at) || 0 })).sort((a, b) => a.at - b.at);
-      scheduleRender();
-    }, () => {});
-  } else {
-    db.collection('requests').doc(S.me.id).onSnapshot(snap => { S.myReq = snap.exists ? snap.data() : null; scheduleRender(); }, () => {});
+  if (!CFG.clerkPublishableKey || /여기에/.test(CFG.clerkPublishableKey + CFG.supabaseUrl + CFG.supabaseAnonKey)) {
+    S.setupError = '아직 설정이 끝나지 않았습니다. config.js에 Clerk 공개 키와 Supabase 주소·anon 키를 넣어 주세요. (SETUP.md 참고)';
+    render(); return;
   }
-  updateGate(); render();
-}
-
-function startData() {
-  S.dataStarted = true;
-  const db = S.db;
-  let loadedStu = false, loadedLv = false;
-  const timer = setTimeout(() => { if (!S.ready) { S.offline = true; render(); } }, 10000);
-  const done = () => { if (loadedStu && loadedLv) { S.ready = true; S.offline = false; clearTimeout(timer); } scheduleRender(); };
-  db.collection('students').onSnapshot(snap => {
-    S.students = snap.docs.map(d => { const v = d.data() || {}; return { id: d.id, cls: Number(v.cls) || 0, no: Number(v.no) || 0, name: String(v.name || ''), academy: v.academy || null }; });
-    if (!snap.metadata.fromCache) loadedStu = true; done();
-  }, () => { loadedStu = true; done(); });
-  db.collection('leaves').onSnapshot(snap => {
-    S.leaves = snap.docs.map(d => { const v = d.data() || {}; return { id: d.id, sid: String(v.sid || ''), from: String(v.from || ''), to: String(v.to || ''), memo: String(v.memo || '') }; });
-    if (!snap.metadata.fromCache) loadedLv = true; done();
-  }, () => { loadedLv = true; done(); });
-  watchDate(today());
-  render();
+  try {
+    // Clerk 6부터 로그인 창(UI)은 @clerk/ui로 나뉘었다. UI 파일이 window.__internal_ClerkUICtor를 만들고, 그것을 load에 넘긴다.
+    await loadScript('https://cdn.jsdelivr.net/npm/@clerk/ui@1.46.0/dist/ui.browser.js');
+    await loadScript('https://cdn.jsdelivr.net/npm/@clerk/clerk-js@6.48.0/dist/clerk.browser.js', { 'data-clerk-publishable-key': CFG.clerkPublishableKey });
+    let localization;
+    try { localization = (await import('https://cdn.jsdelivr.net/npm/@clerk/localizations@4.28.0/+esm')).koKR; } catch (e) {}
+    S.clerk = window.Clerk;
+    await S.clerk.load({ localization, ui: { ClerkUI: window.__internal_ClerkUICtor } });
+  } catch (e) {
+    console.error(e); S.setupError = '로그인 서비스(Clerk)를 불러오지 못했습니다. 인터넷 연결과 Clerk 공개 키를 확인하세요.'; render(); return;
+  }
+  S.sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+    accessToken: async () => (S.clerk.session ? await S.clerk.session.getToken() : null),
+  });
+  let lastUser = undefined;
+  S.clerk.addListener(({ user }) => {
+    const id = user ? user.id : null;
+    if (id === lastUser) return;
+    lastUser = id;
+    S.dataStarted = false; S.ready = false; S.students = []; S.leaves = []; S.recs = {}; S.recDates = {}; S.members = {}; S.requests = [];
+    S.gate = 'loading'; render();
+    refreshGate();
+  });
 }
 
 async function guarded(fn, okMsg) {
-  if (S.readOnly) { toast('보기 전용 권한이라 저장할 수 없습니다'); return false; }
-  try { await fn(); if (okMsg) toast(okMsg); return true; }
+  try { await fn(); if (okMsg) toast(okMsg); scheduleRender(); return true; }
   catch (e) {
-    if (e && e.code === 'invalid_argument') { S.readOnly = true; render(); toast('저장 권한이 없습니다. 공유한 사람에게 편집 권한을 요청하세요'); }
-    else if (e && e.code === 'quota_exceeded') toast('저장 공간이 가득 찼습니다');
+    console.error(e);
+    if (e && (e.code === '42501' || /row-level security/i.test(e.message || ''))) toast('권한이 없습니다. 관리자에게 승인을 요청하세요');
+    else if (e && e.code === '23505') toast('이미 있는 항목입니다');
     else toast('저장하지 못했습니다. 잠시 후 다시 시도하세요');
     return false;
   }
 }
 
-// marks: {sid: {p1, p2}} — writes the whole class doc for a date
+// ---------- Supabase 쓰기 ----------
+const API = {
+  updateStudent: (id, patch) => S.sb.from('students').update(patch).eq('id', id).then(q).then(loadStudents),
+  deleteStudent: id => S.sb.from('students').delete().eq('id', id).then(q).then(() => Promise.all([loadStudents(), loadLeaves()])),
+  addStudents: rows => S.sb.from('students').insert(rows).then(q).then(loadStudents),
+  addLeave: l => S.sb.from('leaves').insert({ sid: l.sid, from_date: l.from, to_date: l.to, memo: l.memo }).then(q).then(loadLeaves),
+  deleteLeave: id => S.sb.from('leaves').delete().eq('id', id).then(q).then(loadLeaves),
+};
+
+// marks: {sid: {p1, p2}} — 날짜·반 한 줄을 통째로 저장
 async function saveMarks(date, cls, patch) {
-  const ref = S.db.collection('records').doc(date + '_c' + cls);
   const cur = (S.recs[date] && S.recs[date][cls] && S.recs[date][cls].marks) || {};
   const marks = JSON.parse(JSON.stringify(cur));
   for (const [sid, ps] of Object.entries(patch)) {
@@ -312,7 +363,8 @@ async function saveMarks(date, cls, patch) {
     for (const [p, v] of Object.entries(ps)) { if (v) marks[sid][p] = v; else delete marks[sid][p]; }
     if (!Object.keys(marks[sid]).length) delete marks[sid];
   }
-  await ref.set({ date, cls, marks, updatedAt: Date.now(), updatedBy: S.me.id });
+  q(await S.sb.from('records').upsert({ date, cls, marks, updated_at: new Date().toISOString(), updated_by: S.me.id }));
+  await loadRecords(date);
 }
 
 // ---------- routing ----------
@@ -326,15 +378,14 @@ const TITLES = { check: '자습현황 체크하기', absent: '결석자 확인',
 function render() {
   const app = document.getElementById('app'); const bar = document.getElementById('bar');
   app.replaceChildren(); bar.replaceChildren();
-  if (S.noDb) { gateCover(app); app.append(h('div', { class: 'notice' }, '저장소에 연결할 수 없습니다. claude.ai에 로그인한 상태로 이 페이지를 다시 열어 주세요.')); return; }
+  if (S.setupError) { gateCover(app); app.append(h('div', { class: 'notice' }, S.setupError)); return; }
   if (S.gate !== 'ok') { vGate(app); return; }
   let v = ui.view;
   if (v === 'admin' && !S.isAdmin) v = 'home';
   if (v !== 'home') app.append(h('div', { class: 'top' }, h('button', { class: 'back', onclick: () => go('home') }, '← 처음으로'),
     h('h2', { style: 'flex:1;min-width:0' }, TITLES[v]),
     h('span', { class: 'muted', style: 'font-size:13px;white-space:nowrap' }, myName() + ' 선생님')));
-  if (S.offline) app.append(h('div', { class: 'notice' }, '서버에 아직 연결되지 않았습니다. 인터넷 연결을 확인하세요. 표시된 내용이 최신이 아닐 수 있습니다.'));
-  if (S.readOnly) app.append(h('div', { class: 'notice info' }, '보기 전용입니다. 기록을 저장하려면 이 페이지를 공유한 사람에게 참여자 이상 권한을 요청하세요.'));
+  if (S.offline) app.append(h('div', { class: 'notice' }, '서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요. 표시된 내용이 최신이 아닐 수 있습니다.'));
   ({ home: vHome, check: vCheck, absent: vAbsent, edit: vEdit, leave: vLeave, admin: vAdmin })[v](app, bar);
 }
 function myName() { return (S.me && S.me.name) || '이름 없는 사용자'; }
@@ -344,70 +395,77 @@ function gateCover(app) {
   app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~8반'), h('h1', null, '2026 2학년 자습일지'),
     h('div', { class: 'today tnum' }, '오늘 ' + fmt(today()))));
 }
+let signInEl = null;
 function vGate(app) {
   gateCover(app);
   const p = h('div', { class: 'panel' });
   app.append(p);
-  if (S.gate === 'loading') {
-    p.append(h('p', { class: 'muted', style: 'margin:0' }, S.offline ? '서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.' : '로그인 정보를 확인하는 중…'));
-    return;
-  }
+  if (S.gate === 'loading') { p.append(h('p', { class: 'muted', style: 'margin:0' }, '로그인 정보를 확인하는 중…')); return; }
   if (S.gate === 'signedout') {
-    p.append(h('h3', { style: 'font-size:18px' }, '로그인이 필요합니다'),
-      h('p', { class: 'muted', style: 'margin:0' }, '이 자습일지는 승인받은 선생님만 볼 수 있습니다. claude.ai에 본인 계정으로 로그인한 뒤 이 페이지를 다시 열어 주세요.'));
+    p.append(h('div', null, h('h3', { style: 'font-size:18px' }, '로그인'),
+      h('p', { class: 'muted', style: 'margin:4px 0 0' }, '승인받은 선생님만 자습일지를 볼 수 있습니다. 본인 계정으로 로그인하세요.')));
+    // Clerk 로그인 창은 한 번만 만들고 다시 그릴 때마다 옮겨 붙입니다
+    if (!signInEl) { signInEl = h('div', { class: 'clerk-box' }); S.clerk.mountSignIn(signInEl, { fallbackRedirectUrl: location.href.split('#')[0] }); }
+    p.append(signInEl);
     return;
   }
   // pending: 로그인은 했지만 아직 승인 전
-  p.append(h('div', { class: 'me-row' }, avatar(S.me), h('div', null, h('b', null, myName()), h('div', { class: 'muted', style: 'font-size:13px' }, 'claude.ai 계정으로 로그인됨'))));
+  p.append(h('div', { class: 'me-row' }, avatar(S.me), h('div', { class: 'grow' }, h('b', null, myName()), h('div', { class: 'muted', style: 'font-size:13px' }, S.me.email)),
+    h('button', { class: 'btn', onclick: () => S.clerk.signOut() }, '로그아웃')));
+  if (!S.hasAdmin) {
+    p.append(h('div', { class: 'notice info' }, '아직 관리자가 없습니다. 이 앱을 설정한 사람이라면 첫 관리자로 등록하세요.'),
+      h('div', null, h('button', { class: 'btn primary', onclick: async () => {
+        const ok = await guarded(async () => { if (!q(await S.sb.rpc('claim_first_admin', { p_name: S.me.name, p_email: S.me.email }))) throw new Error('이미 관리자가 있습니다'); }, '첫 관리자로 등록되었습니다');
+        if (ok) refreshGate();
+      } }, '첫 관리자로 등록하기')));
+    return;
+  }
   if (S.myReq) {
     p.append(h('div', { class: 'notice info' }, '접근 요청을 보냈습니다. 관리자가 승인하면 이 화면이 자동으로 열립니다.'),
-      h('div', null, h('button', { class: 'btn', onclick: () => guarded(() => S.db.collection('requests').doc(S.me.id).delete(), '요청을 취소했습니다') }, '요청 취소')));
+      h('div', null, h('button', { class: 'btn', onclick: async () => { if (await guarded(() => S.sb.from('requests').delete().eq('user_id', S.me.id).then(q), '요청을 취소했습니다')) refreshGate(); } }, '요청 취소')));
   } else {
     p.append(h('div', null, h('h3', { style: 'font-size:18px' }, '아직 접근 권한이 없습니다'),
       h('p', { class: 'muted', style: 'margin:4px 0 0' }, '관리자에게 접근을 요청하세요. 승인되면 자습일지를 볼 수 있습니다.')),
-      h('div', null, h('button', { class: 'btn primary', onclick: () => guarded(() => S.db.collection('requests').doc(S.me.id).set({ at: Date.now() }), '접근 요청을 보냈습니다') }, '접근 요청하기')));
+      h('div', null, h('button', { class: 'btn primary', onclick: async () => {
+        if (await guarded(() => S.sb.from('requests').insert({ user_id: S.me.id, name: S.me.name, email: S.me.email }).then(q), '접근 요청을 보냈습니다')) refreshGate();
+      } }, '접근 요청하기')));
   }
 }
-function avatar(p) { return h('img', { class: 'avatar', src: (p && p.avatarUrl) || '', alt: '' }); }
+function avatar(p) { return p && p.avatarUrl ? h('img', { class: 'avatar', src: p.avatarUrl, alt: '' }) : h('span', { class: 'avatar' }); }
 
 // ----- 관리자 모드 -----
-async function grant(uid) {
-  const ok = await guarded(() => S.db.collection('access').doc(uid).set({ role: 'teacher', at: Date.now(), by: S.me.id }));
-  if (ok) { if (S.requests.some(r => r.id === uid)) await guarded(() => S.db.collection('requests').doc(uid).delete()); toast(nameOf(uid) + ' 선생님에게 권한을 주었습니다'); }
+async function approve(r) {
+  const ok = await guarded(async () => {
+    q(await S.sb.from('members').upsert({ user_id: r.id, name: r.name, email: r.email, role: 'teacher', approved_by: S.me.id }));
+    q(await S.sb.from('requests').delete().eq('user_id', r.id));
+  }, (r.name || r.email) + ' 선생님을 승인했습니다');
+  if (ok) refreshGate();
 }
 function vAdmin(app) {
-  app.append(h('div', { class: 'notice info' }, '관리자는 앱 소유자와 공유 메뉴에서 편집자 권한을 받은 사람입니다. 여기서 승인한 선생님도 공유 메뉴에서 참여자 이상 권한으로 초대되어 있어야 앱을 열고 저장할 수 있습니다.'));
-
   // 1. 승인 대기
-  const reqs = S.requests.filter(r => !S.access[r.id]);
+  const reqs = S.requests.filter(r => !S.members[r.id]);
   app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '승인 대기', h('span', { class: 'muted tnum', style: 'font-weight:400' }, reqs.length + '명')),
     reqs.length ? h('div', { class: 'list' }, reqs.map(r => h('div', { class: 'item' },
-      h('b', { class: 'grow' }, nameOf(r.id), h('div', { class: 'muted tnum', style: 'font-size:13px;font-weight:400' }, '요청 ' + new Date(r.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))),
-      h('button', { class: 'btn primary', onclick: () => grant(r.id) }, '승인'),
-      h('button', { class: 'btn danger', onclick: () => guarded(() => S.db.collection('requests').doc(r.id).delete(), '요청을 거절했습니다') }, '거절'))))
-      : h('p', { class: 'muted', style: 'margin:0' }, '대기 중인 요청이 없습니다.')));
+      h('b', { class: 'grow' }, r.name || '이름 없음', h('div', { class: 'muted tnum', style: 'font-size:13px;font-weight:400' }, r.email + ' · 요청 ' + new Date(r.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))),
+      h('button', { class: 'btn primary', onclick: () => approve(r) }, '승인'),
+      h('button', { class: 'btn danger', onclick: async () => { if (await guarded(() => S.sb.from('requests').delete().eq('user_id', r.id).then(q), '요청을 거절했습니다')) refreshGate(); } }, '거절'))))
+      : h('p', { class: 'muted', style: 'margin:0' }, '대기 중인 요청이 없습니다. 선생님이 로그인해서 "접근 요청하기"를 누르면 여기에 나옵니다.')));
 
-  // 2. 직접 찾아서 권한 주기
-  const results = h('div', { class: 'list' });
-  const q = h('input', { type: 'text', id: 'admin-search', placeholder: '선생님 이름 또는 이메일', autocomplete: 'off' });
-  const paint = hits => {
-    results.replaceChildren(...hits.filter(p => !p.isMe).map(p => h('div', { class: 'item' }, avatar(p), h('b', { class: 'grow' }, p.name),
-      S.access[p.id] ? h('span', { class: 'pill s-출석' }, '권한 있음') : h('button', { class: 'btn primary', onclick: () => grant(p.id) }, '권한 주기'))));
-    if (!results.children.length && q.value.trim()) results.append(h('p', { class: 'muted', style: 'margin:0' }, '찾는 사람이 없습니다. 같은 조직의 claude.ai 사용자만 검색됩니다.'));
-  };
-  q.addEventListener('input', async () => paint(await S.user.search(q.value.trim())));
-  app.append(h('div', { class: 'panel' }, h('div', { class: 'field' }, h('label', { for: 'admin-search' }, '선생님 찾아서 권한 주기'), q), results));
-
-  // 3. 권한 있는 선생님
-  const ids = Object.keys(S.access).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'ko'));
-  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '접근 권한이 있는 선생님', h('span', { class: 'muted tnum', style: 'font-weight:400' }, ids.length + '명')),
-    ids.length ? h('div', { class: 'list' }, ids.map(id => { const a = S.access[id]; const armed = ui.armed === 'acc:' + id;
-      return h('div', { class: 'item' }, h('b', { class: 'grow' }, nameOf(id),
-        h('div', { class: 'muted tnum', style: 'font-size:13px;font-weight:400' }, (a.at ? new Date(a.at).toLocaleDateString('ko-KR') + ' 승인' : '') + (a.by ? ' · ' + nameOf(a.by) : ''))),
-        h('button', { class: 'btn danger' + (armed ? ' armed' : ''), onclick: () => {
-          if (!armed) { ui.armed = 'acc:' + id; render(); return; } ui.armed = '';
-          guarded(() => S.db.collection('access').doc(id).delete(), nameOf(id) + ' 선생님의 권한을 해제했습니다'); } }, armed ? '정말 해제' : '권한 해제')); }))
-      : h('p', { class: 'muted', style: 'margin:0' }, '아직 권한을 준 선생님이 없습니다. 위에서 요청을 승인하거나 이름으로 찾아 권한을 주세요.')));
+  // 2. 권한 있는 사람
+  const list = Object.values(S.members).sort((a, b) => (a.role === b.role ? 0 : a.role === 'admin' ? -1 : 1) || (a.name || '').localeCompare(b.name || '', 'ko'));
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '접근 권한이 있는 사람', h('span', { class: 'muted tnum', style: 'font-weight:400' }, list.length + '명')),
+    h('div', { class: 'list' }, list.map(m => {
+      const self = m.user_id === S.me.id; const armed = ui.armed === 'mem:' + m.user_id;
+      return h('div', { class: 'item' },
+        h('b', { class: 'grow' }, (m.name || m.email || '이름 없음') + (self ? ' (나)' : ''),
+          h('div', { class: 'muted tnum', style: 'font-size:13px;font-weight:400' }, [m.email, m.approved_at ? new Date(m.approved_at).toLocaleDateString('ko-KR') + ' 승인' : ''].filter(Boolean).join(' · '))),
+        h('span', { class: 'pill ' + (m.role === 'admin' ? 's-외박' : 's-출석') }, m.role === 'admin' ? '관리자' : '선생님'),
+        // 관리자는 한 명뿐이고 바꿀 수 없다(DB 트리거가 막음). 관리자 줄에는 버튼을 두지 않는다.
+        self || m.role === 'admin' ? null : h('button', { class: 'btn danger' + (armed ? ' armed' : ''), onclick: async () => {
+          if (!armed) { ui.armed = 'mem:' + m.user_id; render(); return; } ui.armed = '';
+          if (await guarded(() => S.sb.from('members').delete().eq('user_id', m.user_id).then(q), (m.name || m.email) + '의 권한을 해제했습니다')) refreshGate();
+        } }, armed ? '정말 해제' : '권한 해제'));
+    }))));
 }
 
 function noStudents(app) {
@@ -431,7 +489,7 @@ function classChips(cur, onpick, withAll) {
 function vHome(app) {
   const t = today(); watchDate(t);
   app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~8반'), h('h1', null, '2026 2학년 자습일지'), h('div', { class: 'today tnum' }, '오늘 ' + fmt(t)),
-    h('div', { class: 'who' }, avatar(S.me), h('span', null, myName() + ' 선생님'), S.isAdmin ? h('span', { class: 'badge' }, '관리자') : null)));
+    h('div', { class: 'who' }, avatar(S.me), h('span', null, myName() + ' 선생님'), S.isAdmin ? h('span', { class: 'badge' }, '관리자') : null, h('button', { class: 'who-btn', onclick: () => S.clerk.signOut() }, '로그아웃'))));
   if (S.ready && S.students.length) {
     const c = { 결석: new Set(), 학원: new Set(), 외박: new Set(), 미체크: 0 };
     S.students.forEach(s => PERIODS.forEach(p => { const st = effective(s, t, p.k); if (st && c[st]) c[st].add(s.id); if (!st) c.미체크++; }));
@@ -447,10 +505,10 @@ function vHome(app) {
   ];
   app.append(h('div', { class: 'menu' }, tiles.map(([v, t1, t2], i) => h('button', { class: 'tile', onclick: () => go(v) }, h('span', { class: 'n' }, String(i + 1)), h('b', null, t1), h('span', null, t2)))));
   if (S.isAdmin) {
-    const waiting = S.requests.filter(r => !S.access[r.id]).length;
+    const waiting = S.requests.filter(r => !S.members[r.id]).length;
     app.append(h('button', { class: 'tile admin-tile', onclick: () => go('admin') }, h('span', { class: 'n' }, '관리자'),
       h('b', null, '관리자 모드', waiting ? h('span', { class: 'pill s-결석', style: 'margin-left:8px' }, '승인 대기 ' + waiting) : null),
-      h('span', null, '접근 요청 승인, 선생님 찾아서 권한 주기·해제')));
+      h('span', null, '접근 요청 승인, 관리자 지정, 권한 해제')));
   }
   if (S.ready && !S.students.length) noStudents(app);
   if (!S.ready && !S.noDb) app.append(h('p', { class: 'muted' }, '기록을 불러오는 중입니다…'));
@@ -585,7 +643,7 @@ function eAcademy(app) {
   if (!S.students.length) return noStudents(app);
   const list = classStudents(ui.acaCls);
   if (!list.length) { app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, `${ui.acaCls}반에 등록된 학생이 없습니다.`))); return; }
-  const setAca = (s, a) => guarded(() => S.db.collection('students').doc(s.id).update({ academy: a }), '학원 일정이 저장되었습니다');
+  const setAca = (s, a) => guarded(() => API.updateStudent(s.id, { academy: a }), '학원 일정이 저장되었습니다');
   app.append(h('div', { class: 'panel' }, h('div', { class: 'list' }, list.map(s => {
     const a = s.academy || { days: [], periods: [] }; const days = a.days || [], pers = a.periods || [];
     const toggle = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
@@ -606,12 +664,12 @@ function eStudents(app) {
     const no = h('input', { type: 'number', id: 'no-' + s.id, value: s.no, min: 1, 'aria-label': '번호', disabled: S.readOnly });
     const nm = h('input', { type: 'text', id: 'nm-' + s.id, value: s.name, 'aria-label': '이름', disabled: S.readOnly });
     const save = () => { const n = Number(no.value), m = nm.value.trim(); if (!m || !n || (n === s.no && m === s.name)) return;
-      guarded(() => S.db.collection('students').doc(s.id).update({ no: n, name: m }), '수정되었습니다'); };
+      guarded(() => API.updateStudent(s.id, { no: n, name: m }), '수정되었습니다'); };
     no.addEventListener('change', save); nm.addEventListener('change', save);
     const armed = ui.armed === s.id;
     return h('div', { class: 'item stu-row' }, no, nm, h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
       if (!armed) { ui.armed = s.id; render(); return; }
-      ui.armed = ''; guarded(() => S.db.collection('students').doc(s.id).delete(), s.name + ' 학생을 삭제했습니다');
+      ui.armed = ''; guarded(() => API.deleteStudent(s.id), s.name + ' 학생을 삭제했습니다');
     } }, armed ? '정말 삭제' : '삭제'));
   })));
   app.append(panel);
@@ -621,7 +679,8 @@ function eStudents(app) {
       const rows = ui.bulk.split(/\r?\n/).map(l => l.trim().match(/^(\d+)[\s,.\t]+(.+)$/)).filter(Boolean).map(m => ({ no: Number(m[1]), name: m[2].trim() }));
       if (!rows.length) { toast('"번호 이름" 형식으로 입력하세요'); return; }
       const existing = new Set(list.map(s => s.no)); let added = 0, skipped = 0;
-      const ok = await guarded(async () => { for (const r of rows) { if (existing.has(r.no)) { skipped++; continue; } await S.db.collection('students').add({ cls: ui.stuCls, no: r.no, name: r.name }); existing.add(r.no); added++; } });
+      const fresh = []; rows.forEach(r => { if (existing.has(r.no)) { skipped++; return; } existing.add(r.no); fresh.push({ cls: ui.stuCls, no: r.no, name: r.name }); }); added = fresh.length;
+      const ok = !fresh.length || await guarded(() => API.addStudents(fresh));
       if (ok) { ui.bulk = ''; toast(`${added}명 추가했습니다` + (skipped ? ` · 이미 있는 번호 ${skipped}개 제외` : '')); render(); }
     } }, '추가'))));
 }
@@ -642,7 +701,7 @@ function vLeave(app) {
     h('div', { class: 'field' }, h('label', { for: 'lv-memo' }, '사유 (선택)'), h('input', { type: 'text', id: 'lv-memo', value: ui.leaveMemo, placeholder: '예: 가정 사정, 병원', oninput: e => ui.leaveMemo = e.target.value })),
     h('div', null, h('button', { class: 'btn primary', disabled: S.readOnly || !list.length, onclick: async () => {
       if (ui.leaveTo < ui.leaveFrom) { toast('종료일이 시작일보다 빠릅니다'); return; }
-      const ok = await guarded(() => S.db.collection('leaves').add({ sid: ui.leaveSid, from: ui.leaveFrom, to: ui.leaveTo, memo: ui.leaveMemo.trim(), by: S.me.id }), '외박이 등록되었습니다');
+      const ok = await guarded(() => API.addLeave({ sid: ui.leaveSid, from: ui.leaveFrom, to: ui.leaveTo, memo: ui.leaveMemo.trim() }), '외박이 등록되었습니다');
       if (ok) { ui.leaveMemo = ''; render(); }
     } }, '외박 등록'))));
 
@@ -654,7 +713,7 @@ function vLeave(app) {
     return h('div', { class: 'item' }, h('span', { class: 'pill ' + (on ? 's-외박' : 's-none') }, on ? '외박 중' : l.to < t ? '지난' : '예정'),
       h('span', { class: 'grow' }, h('b', null, `${s.cls}반 ${s.no}번 ${s.name}`), h('div', { class: 'muted tnum', style: 'font-size:13px' }, (l.from === l.to ? fmt(l.from) : `${fmt(l.from)} ~ ${fmt(l.to)}`) + (l.memo ? ' · ' + l.memo : ''))),
       h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
-        if (!armed) { ui.armed = l.id; render(); return; } ui.armed = ''; guarded(() => S.db.collection('leaves').doc(l.id).delete(), '외박을 삭제했습니다'); } }, armed ? '정말 삭제' : '삭제'));
+        if (!armed) { ui.armed = l.id; render(); return; } ui.armed = ''; guarded(() => API.deleteLeave(l.id), '외박을 삭제했습니다'); } }, armed ? '정말 삭제' : '삭제'));
   };
   app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '현재·예정 외박', h('span', { class: 'muted tnum', style: 'font-weight:400' }, cur.length + '건')),
     cur.length ? h('div', { class: 'list' }, cur.map(item)) : h('p', { class: 'muted', style: 'margin:0' }, '등록된 외박이 없습니다.')));
@@ -665,3 +724,5 @@ fromHash();
 boot();
 })();
 </script>
+</body>
+</html>
