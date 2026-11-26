@@ -95,6 +95,8 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--b
 tr:last-child td { border-bottom: 0; }
 td.no { width: 36px; color: var(--muted); }
 td.name { font-weight: 600; white-space: nowrap; }
+th.num, td.num { text-align: right; width: 48px; white-space: nowrap; }
+td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; background: var(--surface); padding: 6px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .seg button + button { border-left: 1px solid var(--line); }
@@ -165,6 +167,7 @@ const S = {
 const ui = {
   view: 'home', date: today(), cls: 1, period: 'p1', absCls: 0,
   editTab: 'day', stuCls: 1, acaCls: 1, leaveCls: 1, leaveSid: '', leaveFrom: today(), leaveTo: today(), leaveMemo: '',
+  statFrom: monthRange(0)[0], statTo: monthRange(0)[1], statCls: 0, statAll: false, stats: null,
   draft: null, draftKey: '', dirty: false, armed: '', bulk: '', editDraft: null, editKey: '', editDirty: false,
 };
 
@@ -285,7 +288,7 @@ function startRealtime() {
       const t = payload.table;
       if (t === 'students') later('students', loadStudents);
       else if (t === 'leaves') later('leaves', loadLeaves);
-      else if (t === 'records') later('records', () => Promise.all(Object.keys(S.recDates).map(loadRecords)));
+      else if (t === 'records') { statsRev++; later('records', () => Promise.all(Object.keys(S.recDates).map(loadRecords))); }
       else if (t === 'members' || t === 'requests') later('gate', refreshGate);
     })
     .subscribe();
@@ -368,13 +371,13 @@ async function saveMarks(date, cls, patch) {
 }
 
 // ---------- routing ----------
-const VIEWS = ['home', 'check', 'absent', 'edit', 'leave', 'admin'];
+const VIEWS = ['home', 'check', 'absent', 'edit', 'leave', 'stats', 'admin'];
 function go(v) { if (location.hash !== '#' + v) location.hash = v; else { ui.view = v; render(); } }
 function fromHash() { const v = location.hash.slice(1); ui.view = VIEWS.includes(v) ? v : 'home'; window.scrollTo(0, 0); render(); }
 window.addEventListener('hashchange', fromHash);
 
 // ---------- render ----------
-const TITLES = { check: '자습현황 체크하기', absent: '결석자 확인', edit: '자습일지 수정하기', leave: '외박 설정하기', admin: '관리자 모드' };
+const TITLES = { check: '자습현황 체크하기', absent: '결석자 확인', edit: '자습일지 수정하기', leave: '외박 설정하기', stats: '결석 통계', admin: '관리자 모드' };
 function render() {
   const app = document.getElementById('app'); const bar = document.getElementById('bar');
   app.replaceChildren(); bar.replaceChildren();
@@ -386,7 +389,7 @@ function render() {
     h('h2', { style: 'flex:1;min-width:0' }, TITLES[v]),
     h('span', { class: 'muted', style: 'font-size:13px;white-space:nowrap' }, myName() + ' 선생님')));
   if (S.offline) app.append(h('div', { class: 'notice' }, '서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요. 표시된 내용이 최신이 아닐 수 있습니다.'));
-  ({ home: vHome, check: vCheck, absent: vAbsent, edit: vEdit, leave: vLeave, admin: vAdmin })[v](app, bar);
+  ({ home: vHome, check: vCheck, absent: vAbsent, edit: vEdit, leave: vLeave, stats: vStats, admin: vAdmin })[v](app, bar);
 }
 function myName() { return (S.me && S.me.name) || '이름 없는 사용자'; }
 
@@ -502,13 +505,14 @@ function vHome(app) {
     ['absent', '결석자 확인', '날짜·반별 결석·학원·외박 학생 보기'],
     ['edit', '자습일지 수정하기', '날짜·교시별 수정, 학생 명단, 학원 일정 등록'],
     ['leave', '외박 설정하기', '외박 기간을 정하면 그날 현황에 자동 표시'],
+    ['stats', '결석 통계', '기간·반별로 학생마다 결석 횟수와 날짜 보기'],
   ];
   app.append(h('div', { class: 'menu' }, tiles.map(([v, t1, t2], i) => h('button', { class: 'tile', onclick: () => go(v) }, h('span', { class: 'n' }, String(i + 1)), h('b', null, t1), h('span', null, t2)))));
   if (S.isAdmin) {
     const waiting = S.requests.filter(r => !S.members[r.id]).length;
     app.append(h('button', { class: 'tile admin-tile', onclick: () => go('admin') }, h('span', { class: 'n' }, '관리자'),
       h('b', null, '관리자 모드', waiting ? h('span', { class: 'pill s-결석', style: 'margin-left:8px' }, '승인 대기 ' + waiting) : null),
-      h('span', null, '접근 요청 승인, 관리자 지정, 권한 해제')));
+      h('span', null, '접근 요청 승인, 권한 해제')));
   }
   if (S.ready && !S.students.length) noStudents(app);
   if (!S.ready && !S.noDb) app.append(h('p', { class: 'muted' }, '기록을 불러오는 중입니다…'));
@@ -593,6 +597,81 @@ function vAbsent(app) {
           h('span', { class: 'muted', style: 'font-size:13px' }, ps.join(' · ')), lv && lv.memo ? h('span', { class: 'muted', style: 'font-size:13px;flex-basis:100%' }, lv.memo) : null); }))));
   });
   if (unchecked) app.append(h('p', { class: 'muted', style: 'font-size:13px' }, `아직 체크되지 않은 칸이 ${unchecked}개 있습니다.`));
+}
+
+// ----- stats: 학생별 결석 통계 -----
+// 저장된 '결석'만 센다(자동 상태에는 결석이 없다). 반 필터는 학생의 지금 반 기준이라, 모든 반의 기록을 받아 학생 id로 모은다.
+function monthRange(offset) { const d = new Date(); return [ymd(new Date(d.getFullYear(), d.getMonth() + offset, 1)), ymd(new Date(d.getFullYear(), d.getMonth() + offset + 1, 0))]; }
+const YEAR_START = '2026-03-01';
+let statsRev = 0; // 기록이 바뀌면 올려서 다시 읽게 한다
+async function loadStatRows(from, to) {
+  const rows = [], N = 1000; // Supabase는 한 번에 1000줄까지 준다
+  for (let i = 0; ; i += N) {
+    const part = q(await S.sb.from('records').select('date, cls, marks').gte('date', from).lte('date', to).order('date').order('cls').range(i, i + N - 1));
+    rows.push(...part); if (part.length < N) return rows;
+  }
+}
+function watchStats() {
+  const key = ui.statFrom + '|' + ui.statTo + '|' + statsRev;
+  if (ui.stats && ui.stats.key === key) return;
+  const sameRange = ui.stats && ui.stats.key.split('|').slice(0, 2).join('|') === ui.statFrom + '|' + ui.statTo;
+  ui.stats = { key, loading: true, rows: sameRange ? ui.stats.rows : null }; // 같은 기간을 다시 읽을 때는 이전 결과를 보여 둔다
+  loadStatRows(ui.statFrom, ui.statTo)
+    .then(rows => { if (ui.stats.key === key) ui.stats = { key, loading: false, rows }; })
+    .catch(e => { console.error(e); if (ui.stats.key === key) ui.stats = { key, loading: false, rows: null, error: true }; })
+    .finally(scheduleRender);
+}
+function shortDate(s) { const d = parse(s); return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; }
+function vStats(app) {
+  const presets = [['이번 달', monthRange(0)], ['지난 달', monthRange(-1)], ['학년 전체', [YEAR_START, today()]]];
+  const setRange = (f, t) => { ui.statFrom = f; ui.statTo = t; render(); };
+  app.append(h('div', { class: 'panel' },
+    h('div', { class: 'field' }, h('span', { class: 'lbl' }, '기간'), h('div', { class: 'chips', role: 'group' }, presets.map(([l, [f, t]]) =>
+      h('button', { class: 'chip', 'aria-pressed': String(ui.statFrom === f && ui.statTo === t), onclick: () => setRange(f, t) }, l)))),
+    h('div', { class: 'row' }, dateField('stat-from', ui.statFrom, d => setRange(d, ui.statTo), '시작일'), dateField('stat-to', ui.statTo, d => setRange(ui.statFrom, d), '종료일')),
+    classChips(ui.statCls, c => { ui.statCls = c; render(); }, true),
+    h('label', { class: 'row', style: 'gap:8px;align-items:center;font-size:14px' },
+      h('input', { type: 'checkbox', checked: ui.statAll, onchange: e => { ui.statAll = e.target.checked; render(); } }), '결석 없는 학생도 보기')));
+  if (!S.ready) { app.append(h('p', { class: 'muted' }, '불러오는 중…')); return; }
+  if (!S.students.length) return noStudents(app);
+  if (ui.statFrom > ui.statTo) { app.append(h('div', { class: 'notice' }, '시작일이 종료일보다 늦습니다. 기간을 다시 골라 주세요.')); return; }
+  watchStats();
+  const st = ui.stats;
+  if (st.error) { app.append(h('div', { class: 'notice' }, '기록을 불러오지 못했습니다. 잠시 후 다시 시도하세요.')); return; }
+  if (!st.rows) { app.append(h('p', { class: 'muted' }, '기록을 불러오는 중…')); return; }
+
+  const pool = ui.statCls ? classStudents(ui.statCls) : S.students.slice().sort(byNo);
+  const per = {};
+  pool.forEach(s => { per[s.id] = { s, n: {}, total: 0, days: [] }; });
+  const recDays = new Set();
+  st.rows.forEach(r => {
+    recDays.add(r.date);
+    Object.entries(r.marks || {}).forEach(([sid, m]) => {
+      const x = per[sid]; if (!x || !m) return;
+      const ps = PERIODS.filter(p => m[p.k] === '결석'); if (!ps.length) return;
+      ps.forEach(p => { x.n[p.k] = (x.n[p.k] || 0) + 1; }); x.total += ps.length; x.days.push({ date: r.date, ps });
+    });
+  });
+  const all = Object.values(per);
+  const absent = all.filter(x => x.total);
+  const list = (ui.statAll ? all : absent).sort((a, b) => (b.total - a.total) || byNo(a.s, b.s));
+  const totalP = absent.reduce((t, x) => t + x.total, 0);
+
+  app.append(h('div', null, h('b', null, `${ui.statCls ? ui.statCls + '반' : '2학년 전체'} · ${fmt(ui.statFrom)} ~ ${fmt(ui.statTo)}`),
+    h('div', { class: 'muted', style: 'font-size:13px' }, '저장된 "결석"만 셉니다. 체크하지 않은 칸, 학원·외박은 세지 않습니다.' + (st.loading ? ' · 새로 불러오는 중…' : ''))));
+  app.append(h('div', { class: 'counts' },
+    h('span', { class: 'pill tnum s-결석' }, `결석 학생 ${absent.length}명`),
+    h('span', { class: 'pill tnum s-결석' }, `결석 ${totalP}교시`),
+    h('span', { class: 'pill tnum s-none' }, `기록 있는 날 ${recDays.size}일`)));
+  if (!list.length) { app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, '이 기간에 결석한 학생이 없습니다.'))); return; }
+  app.append(h('div', { class: 'tablebox' }, h('table', null,
+    h('thead', null, h('tr', null, ui.statCls ? null : h('th', null, '반'), h('th', null, '번호'), h('th', null, '이름'),
+      PERIODS.map(p => h('th', { class: 'num' }, p.label)), h('th', { class: 'num' }, '합계'), h('th', null, '결석한 날'))),
+    h('tbody', null, list.map(x => h('tr', null,
+      ui.statCls ? null : h('td', { class: 'no tnum' }, x.s.cls), h('td', { class: 'no tnum' }, x.s.no), h('td', { class: 'name' }, x.s.name),
+      PERIODS.map(p => h('td', { class: 'num tnum' }, x.n[p.k] || 0)),
+      h('td', { class: 'num tnum' }, h('b', { style: x.total ? 'color:var(--bad)' : null }, x.total)),
+      h('td', { class: 'days' }, x.days.length ? x.days.map(d => shortDate(d.date) + (d.ps.length === PERIODS.length ? '' : ' ' + d.ps.map(p => p.label).join('·'))).join(', ') : '-')))))));
 }
 
 // ----- edit -----
