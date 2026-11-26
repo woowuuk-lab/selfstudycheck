@@ -97,6 +97,17 @@ td.no { width: 36px; color: var(--muted); }
 td.name { font-weight: 600; white-space: nowrap; }
 th.num, td.num { text-align: right; width: 48px; white-space: nowrap; }
 td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
+.aca th, .aca td { padding: 6px 4px; }
+.aca th.day, .aca th.slot, .aca td.slot { text-align: center; }
+.aca .sep { border-left: 1px solid var(--line); }
+.aca td.name { padding-right: 10px; }
+.slot-btn { width: 30px; height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 12px; font-weight: 700; padding: 0; }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+.pick { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; background: var(--bg); cursor: pointer; font-size: 14px; min-width: 0; }
+.pick.on { border-color: var(--accent); background: var(--accent-weak); }
+.pick .nm { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick .pill { padding: 0 6px; font-size: 11px; }
+.slot-btn[aria-pressed=true] { background: var(--aca-bg); color: var(--aca); border-color: var(--aca); }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; background: var(--surface); padding: 6px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .seg button + button { border-left: 1px solid var(--line); }
@@ -147,7 +158,7 @@ span.avatar { display: inline-block; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script>
 (() => {
-const CLASSES = [1,2,3,4,5,6,7,8];
+const CLASSES = [1,2,3,4,5,6,7,8,9];
 const PERIODS = [{ k: 'p1', label: '야자1' }, { k: 'p2', label: '야자2' }];
 const STATUSES = ['출석', '결석', '학원', '외박'];
 const DOW = ['일','월','화','수','목','금','토'];
@@ -166,7 +177,7 @@ const S = {
 };
 const ui = {
   view: 'home', date: today(), cls: 1, period: 'p1', absCls: 0,
-  editTab: 'day', stuCls: 1, acaCls: 1, leaveCls: 1, leaveSid: '', leaveFrom: today(), leaveTo: today(), leaveMemo: '',
+  editTab: 'day', stuCls: 1, acaCls: 1, leaveCls: 1, leaveSel: {}, leaveFrom: today(), leaveTo: today(), leaveMemo: '',
   statFrom: monthRange(0)[0], statTo: monthRange(0)[1], statCls: 0, statAll: false, stats: null,
   draft: null, draftKey: '', dirty: false, armed: '', bulk: '', editDraft: null, editKey: '', editDirty: false,
 };
@@ -201,7 +212,7 @@ function leaveOn(sid, date) { return S.leaves.find(l => l.sid === sid && l.from 
 function autoStatus(stu, date, p) {
   if (leaveOn(stu.id, date)) return '외박';
   const a = stu.academy;
-  if (a && Array.isArray(a.days) && Array.isArray(a.periods) && a.days.includes(dow(date)) && a.periods.includes(p)) return '학원';
+  if (a && a.slots && (a.slots[dow(date)] || []).includes(p)) return '학원';
   return null;
 }
 function recMark(date, cls, sid, p) { const r = S.recs[date] && S.recs[date][cls]; const m = r && r.marks && r.marks[sid]; return (m && m[p]) || null; }
@@ -221,7 +232,15 @@ document.addEventListener('focusout', () => { if (renderPending) { renderPending
 function q(res) { if (res.error) throw res.error; return res.data; }
 async function loadStudents() {
   const rows = q(await S.sb.from('students').select('id, cls, no, name, academy'));
-  S.students = rows.map(v => ({ id: v.id, cls: Number(v.cls) || 0, no: Number(v.no) || 0, name: String(v.name || ''), academy: v.academy || null }));
+  S.students = rows.map(v => ({ id: v.id, cls: Number(v.cls) || 0, no: Number(v.no) || 0, name: String(v.name || ''), academy: normAcademy(v.academy) }));
+}
+// 학원 일정: {slots: {"요일(0=일)": ["p1","p2"]}}. 예전 형식 {days, periods}도 읽어서 바꾼다.
+function normAcademy(a) {
+  if (!a) return null;
+  const slots = {};
+  if (a.slots) Object.entries(a.slots).forEach(([d, ps]) => { if (Array.isArray(ps) && ps.length) slots[d] = ps.slice(); });
+  else if (Array.isArray(a.days) && Array.isArray(a.periods) && a.periods.length) a.days.forEach(d => { slots[d] = a.periods.slice(); });
+  return Object.keys(slots).length ? { slots } : null;
 }
 async function loadLeaves() {
   const rows = q(await S.sb.from('leaves').select('id, sid, from_date, to_date, memo'));
@@ -353,7 +372,7 @@ const API = {
   updateStudent: (id, patch) => S.sb.from('students').update(patch).eq('id', id).then(q).then(loadStudents),
   deleteStudent: id => S.sb.from('students').delete().eq('id', id).then(q).then(() => Promise.all([loadStudents(), loadLeaves()])),
   addStudents: rows => S.sb.from('students').insert(rows).then(q).then(loadStudents),
-  addLeave: l => S.sb.from('leaves').insert({ sid: l.sid, from_date: l.from, to_date: l.to, memo: l.memo }).then(q).then(loadLeaves),
+  addLeaves: ls => S.sb.from('leaves').insert(ls.map(l => ({ sid: l.sid, from_date: l.from, to_date: l.to, memo: l.memo }))).then(q).then(loadLeaves),
   deleteLeave: id => S.sb.from('leaves').delete().eq('id', id).then(q).then(loadLeaves),
 };
 
@@ -395,7 +414,7 @@ function myName() { return (S.me && S.me.name) || '이름 없는 사용자'; }
 
 // ----- 로그인 전 화면 -----
 function gateCover(app) {
-  app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~8반'), h('h1', null, '2026 2학년 자습일지'),
+  app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~9반'), h('h1', null, '2026 2학년 자습일지'),
     h('div', { class: 'today tnum' }, '오늘 ' + fmt(today()))));
 }
 let signInEl = null;
@@ -491,7 +510,7 @@ function classChips(cur, onpick, withAll) {
 // ----- home -----
 function vHome(app) {
   const t = today(); watchDate(t);
-  app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~8반'), h('h1', null, '2026 2학년 자습일지'), h('div', { class: 'today tnum' }, '오늘 ' + fmt(t)),
+  app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~9반'), h('h1', null, '2026 2학년 자습일지'), h('div', { class: 'today tnum' }, '오늘 ' + fmt(t)),
     h('div', { class: 'who' }, avatar(S.me), h('span', null, myName() + ' 선생님'), S.isAdmin ? h('span', { class: 'badge' }, '관리자') : null, h('button', { class: 'who-btn', onclick: () => S.clerk.signOut() }, '로그아웃'))));
   if (S.ready && S.students.length) {
     const c = { 결석: new Set(), 학원: new Set(), 외박: new Set(), 미체크: 0 };
@@ -718,20 +737,29 @@ function eDay(app, bar) {
 
 function eAcademy(app) {
   app.append(h('div', { class: 'panel' }, classChips(ui.acaCls, c => { ui.acaCls = c; render(); }),
-    h('div', { class: 'muted', style: 'font-size:13px' }, '요일과 교시를 고르면 바로 저장되고, 해당 요일 현황표에 "학원"으로 자동 표시됩니다.')));
+    h('div', { class: 'muted', style: 'font-size:13px' }, '요일마다 학원 가는 교시 칸을 누르면 바로 저장되고, 그 요일 현황표에 "학원"으로 자동 표시됩니다.')));
   if (!S.students.length) return noStudents(app);
   const list = classStudents(ui.acaCls);
   if (!list.length) { app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, `${ui.acaCls}반에 등록된 학생이 없습니다.`))); return; }
   const setAca = (s, a) => guarded(() => API.updateStudent(s.id, { academy: a }), '학원 일정이 저장되었습니다');
-  app.append(h('div', { class: 'panel' }, h('div', { class: 'list' }, list.map(s => {
-    const a = s.academy || { days: [], periods: [] }; const days = a.days || [], pers = a.periods || [];
-    const toggle = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
-    return h('div', { class: 'item' }, h('span', { class: 'tnum muted', style: 'min-width:28px' }, s.no), h('b', { style: 'min-width:64px' }, s.name),
-      h('div', { class: 'chips' }, [1,2,3,4,5,6,0].map(d => h('button', { class: 'chip sm', 'aria-pressed': String(days.includes(d)), disabled: S.readOnly,
-        onclick: () => { const nd = toggle(days, d); setAca(s, { days: nd, periods: nd.length && !pers.length ? PERIODS.map(p => p.k) : pers }); } }, DOW[d]))),
-      h('div', { class: 'chips' }, PERIODS.map(p => h('button', { class: 'chip sm', 'aria-pressed': String(pers.includes(p.k)), disabled: S.readOnly,
-        onclick: () => setAca(s, { days, periods: toggle(pers, p.k) }) }, p.label))));
-  }))));
+  const WEEK = [1, 2, 3, 4, 5, 6, 0];
+  const toggleSlot = (s, d, k) => {
+    const slots = JSON.parse(JSON.stringify((s.academy && s.academy.slots) || {}));
+    const cur = slots[d] || [];
+    const next = cur.includes(k) ? cur.filter(x => x !== k) : PERIODS.map(p => p.k).filter(x => x === k || cur.includes(x));
+    if (next.length) slots[d] = next; else delete slots[d];
+    setAca(s, Object.keys(slots).length ? { slots } : null);
+  };
+  app.append(h('div', { class: 'tablebox' }, h('table', { class: 'aca' },
+    h('thead', null,
+      h('tr', null, h('th', { rowspan: 2 }, '번호'), h('th', { rowspan: 2 }, '이름'), WEEK.map(d => h('th', { colspan: PERIODS.length, class: 'day' + (d === 1 ? '' : ' sep') }, DOW[d]))),
+      h('tr', null, WEEK.map(d => PERIODS.map((p, i) => h('th', { class: 'slot' + (i === 0 && d !== 1 ? ' sep' : ''), title: p.label }, String(i + 1)))))),
+    h('tbody', null, list.map(s => h('tr', null, h('td', { class: 'no tnum' }, s.no), h('td', { class: 'name' }, s.name),
+      WEEK.map(d => PERIODS.map((p, i) => {
+        const on = !!(s.academy && s.academy.slots && (s.academy.slots[d] || []).includes(p.k));
+        return h('td', { class: 'slot' + (i === 0 && d !== 1 ? ' sep' : '') }, h('button', { class: 'slot-btn', 'aria-pressed': String(on), 'aria-label': `${s.name} ${DOW[d]}요일 ${p.label} 학원`, disabled: S.readOnly, onclick: () => toggleSlot(s, d, p.k) }, on ? '학' : ''));
+      }))))))));
+  app.append(h('p', { class: 'muted', style: 'font-size:13px;margin:0' }, '1 = 야자1, 2 = 야자2'));
 }
 
 function eStudents(app) {
@@ -769,20 +797,32 @@ function vLeave(app) {
   if (!S.ready) { app.append(h('p', { class: 'muted' }, '불러오는 중…')); return; }
   if (!S.students.length) return noStudents(app);
   const list = classStudents(ui.leaveCls);
-  if (!list.find(s => s.id === ui.leaveSid)) ui.leaveSid = list[0] ? list[0].id : '';
-  const sel = h('select', { id: 'lv-stu', onchange: e => ui.leaveSid = e.target.value }, list.map(s => { const o = h('option', { value: s.id }, `${s.no}번 ${s.name}`); if (s.id === ui.leaveSid) o.selected = true; return o; }));
+  // 고른 학생: 지금 반 학생만 남긴다(반을 바꾸면 비워진다)
+  const picked = list.filter(s => ui.leaveSel[s.id]);
+  const overlap = s => S.leaves.find(l => l.sid === s.id && l.from <= ui.leaveTo && ui.leaveFrom <= l.to);
+  const pickBox = list.length ? h('div', { class: 'pick-grid' }, list.map(s => { const ov = overlap(s);
+    return h('label', { class: 'pick' + (ui.leaveSel[s.id] ? ' on' : '') },
+      h('input', { type: 'checkbox', checked: !!ui.leaveSel[s.id], disabled: S.readOnly, onchange: e => { if (e.target.checked) ui.leaveSel[s.id] = true; else delete ui.leaveSel[s.id]; render(); } }),
+      h('span', { class: 'tnum muted' }, s.no), h('span', { class: 'nm' }, s.name), ov ? h('span', { class: 'pill s-외박', title: '이 기간에 이미 외박이 있습니다' }, '외박') : null); }))
+    : h('span', { class: 'muted' }, '이 반에 학생이 없습니다');
   app.append(h('div', { class: 'panel' },
-    classChips(ui.leaveCls, c => { ui.leaveCls = c; render(); }),
+    classChips(ui.leaveCls, c => { ui.leaveCls = c; ui.leaveSel = {}; render(); }),
+    h('div', { class: 'field' },
+      h('div', { class: 'row', style: 'justify-content:space-between;align-items:center' }, h('span', { class: 'lbl' }, `학생 · ${picked.length}명 선택`),
+        h('div', { class: 'row', style: 'gap:6px' },
+          h('button', { class: 'chip sm', disabled: !list.length, onclick: () => { list.forEach(s => { ui.leaveSel[s.id] = true; }); render(); } }, '모두 선택'),
+          h('button', { class: 'chip sm', disabled: !picked.length, onclick: () => { ui.leaveSel = {}; render(); } }, '선택 해제'))),
+      pickBox),
     h('div', { class: 'row' },
-      h('div', { class: 'field' }, h('label', { for: 'lv-stu' }, '학생'), list.length ? sel : h('span', { class: 'muted' }, '이 반에 학생이 없습니다')),
       dateField('lv-from', ui.leaveFrom, d => { ui.leaveFrom = d; if (ui.leaveTo < d) ui.leaveTo = d; render(); }, '시작일'),
       dateField('lv-to', ui.leaveTo, d => { ui.leaveTo = d; render(); }, '종료일')),
     h('div', { class: 'field' }, h('label', { for: 'lv-memo' }, '사유 (선택)'), h('input', { type: 'text', id: 'lv-memo', value: ui.leaveMemo, placeholder: '예: 가정 사정, 병원', oninput: e => ui.leaveMemo = e.target.value })),
-    h('div', null, h('button', { class: 'btn primary', disabled: S.readOnly || !list.length, onclick: async () => {
+    h('div', null, h('button', { class: 'btn primary', disabled: S.readOnly || !picked.length, onclick: async () => {
       if (ui.leaveTo < ui.leaveFrom) { toast('종료일이 시작일보다 빠릅니다'); return; }
-      const ok = await guarded(() => API.addLeave({ sid: ui.leaveSid, from: ui.leaveFrom, to: ui.leaveTo, memo: ui.leaveMemo.trim() }), '외박이 등록되었습니다');
-      if (ok) { ui.leaveMemo = ''; render(); }
-    } }, '외박 등록'))));
+      const memo = ui.leaveMemo.trim();
+      const ok = await guarded(() => API.addLeaves(picked.map(s => ({ sid: s.id, from: ui.leaveFrom, to: ui.leaveTo, memo }))), `${picked.length}명의 외박이 등록되었습니다`);
+      if (ok) { ui.leaveMemo = ''; ui.leaveSel = {}; render(); }
+    } }, picked.length ? `${picked.length}명 외박 등록` : '학생을 고르세요'))));
 
   const t = today();
   const rows = S.leaves.map(l => ({ l, s: stuById(l.sid) })).filter(x => x.s);

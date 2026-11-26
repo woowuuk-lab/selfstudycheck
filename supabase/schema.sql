@@ -21,10 +21,10 @@ create table if not exists public.requests (
 
 create table if not exists public.students (
   id         uuid primary key default gen_random_uuid(),
-  cls        int  not null check (cls between 1 and 8),
+  cls        int  not null check (cls between 1 and 9),
   no         int  not null check (no > 0),
   name       text not null,
-  academy    jsonb,                       -- {"days":[0-6, 0=일], "periods":["p1","p2"]}
+  academy    jsonb,                       -- {"slots": {"요일(0=일~6=토)": ["p1","p2"]}} 요일마다 학원 가는 교시
   created_at timestamptz not null default now()
 );
 
@@ -40,12 +40,18 @@ create table if not exists public.leaves (
 
 create table if not exists public.records (
   date       date not null,
-  cls        int  not null check (cls between 1 and 8),
+  cls        int  not null check (cls between 1 and 9),
   marks      jsonb not null default '{}'::jsonb, -- {"학생id": {"p1": "출석", "p2": "결석"}}
   updated_at timestamptz not null default now(),
   updated_by text default (auth.jwt() ->> 'sub'),
   primary key (date, cls)
 );
+
+-- 반 범위를 1~9반으로 (이미 만든 표도 고친다)
+alter table public.students drop constraint if exists students_cls_check;
+alter table public.students add  constraint students_cls_check check (cls between 1 and 9);
+alter table public.records  drop constraint if exists records_cls_check;
+alter table public.records  add  constraint records_cls_check  check (cls between 1 and 9);
 
 -- ---------- 권한 확인 함수 ----------
 create or replace function public.is_member() returns boolean
