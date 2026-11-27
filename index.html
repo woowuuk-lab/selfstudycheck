@@ -125,6 +125,12 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .seat .st { font-size: 12px; font-weight: 700; margin-top: auto; }
 .seat.s-선진실 { border-color: var(--sj); } .seat.s-출석 { border-color: var(--ok); } .seat.s-결석 { border-color: var(--bad); } .seat.s-학원 { border-color: var(--aca); } .seat.s-외박 { border-color: var(--out); }
 .seat.s-결석 { box-shadow: inset 0 0 0 1px var(--bad); }
+/* 자리 색: 선진실(제자리)은 바탕을 그대로 두고, 교실출석·결석·학원·외박은 바탕까지 칠해 눈에 띄게 */
+.seat.s-선진실 .st { color: var(--sj); }
+.seat.s-출석 { background: var(--ok-bg); box-shadow: inset 0 0 0 1px var(--ok); } .seat.s-출석 .st { color: var(--ok); }
+.seat.s-결석 { background: var(--bad-bg); } .seat.s-결석 .st { color: var(--bad); }
+.seat.s-학원 { background: var(--aca-bg); } .seat.s-학원 .st { color: var(--aca); }
+.seat.s-외박 { background: var(--out-bg); } .seat.s-외박 .st { color: var(--out); }
 .seat.ghost { border-style: dashed; color: var(--muted); background: transparent; cursor: default; }
 /* 자습일지 출력 (스프레드시트 양식) */
 .pbox { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: #fff; padding: 12px; }
@@ -148,6 +154,13 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
   .psheet + .psheet { margin-top: 0; }
   .psheet:last-child { break-after: auto; }
 }
+.ai-row { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ai-row:first-child { border-top: 0; }
+.ai-row .ai-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.ai-row select { max-width: 220px; }
+.ai-row .src { font-size: 12px; color: var(--muted); }
+.ai-warn { font-size: 12px; color: var(--bad); }
+.ai-row.off { opacity: .5; }
 .seat-door { display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 13px; }
 .chip.sj[aria-pressed=true] { border-color: var(--sj); background: var(--sj-bg); color: var(--sj); }
 
@@ -239,7 +252,7 @@ const ui = {
   view: 'home', date: today(), absDate: yesterday(), cls: 1, period: 'p1', absCls: 0,
   editTab: 'day', stuCls: 1, acaCls: 1, leaveCls: 1, leaveSel: {}, leaveFrom: today(), leaveTo: today(), leaveMemo: '',
   statFrom: monthRange(0)[0], statTo: monthRange(0)[1], statCls: 0, statAll: false, stats: null,
-  draft: null, draftKey: '', dirty: false, sjView: 'seat', sjPeriod: 'p1', prFrom: today(), prCls: 0, armed: '', bulk: '', editDraft: null, editKey: '', editDirty: false,
+  draft: null, draftKey: '', dirty: false, sjView: 'seat', sjPeriod: 'p1', prFrom: today(), prCls: 0, aiText: '', aiBusy: false, aiRows: null, armed: '', bulk: '', editDraft: null, editKey: '', editDirty: false,
 };
 
 // ---------- utils ----------
@@ -991,10 +1004,95 @@ function eStudents(app) {
     } }, '추가'))));
 }
 
+// ----- leave: Claude로 붙여넣어 등록 -----
+// 붙여넣은 글을 서버 함수(/api/parse-leaves)가 Claude로 읽어 외박 목록으로 돌려준다.
+// 바로 저장하지 않고 확인 화면(ui.aiRows)에서 학생·날짜를 고친 뒤 선생님이 등록을 눌러야 저장된다.
+const normName = n => String(n || '').replace(/\s+/g, '');
+function aiMatch(it) {
+  const nm = normName(it.name), warns = [];
+  let s = null;
+  if (it.cls && it.no) {
+    s = S.students.find(x => x.cls === it.cls && x.no === it.no) || null;
+    if (s && nm && normName(s.name) !== nm && !normName(s.name).startsWith(nm)) warns.push(`이름이 명단(${s.name})과 다릅니다`);
+    if (!s) warns.push(`${it.cls}반 ${it.no}번 학생이 명단에 없습니다`);
+  }
+  if (!s && nm) {
+    const c = S.students.filter(x => (normName(x.name) === nm || normName(x.name).startsWith(nm)) && (!it.cls || x.cls === it.cls));
+    if (c.length === 1) s = c[0];
+    else if (c.length > 1) warns.push(`같은 이름이 ${c.length}명 있습니다. 학생을 골라 주세요`);
+    else if (!it.cls || !it.no) warns.push('명단에서 학생을 찾지 못했습니다. 학생을 골라 주세요');
+  }
+  return { s, warns };
+}
+async function aiAnalyze() {
+  const text = ui.aiText.trim();
+  if (!text) { toast('외박 내용을 붙여넣으세요'); return; }
+  ui.aiBusy = true; render();
+  try {
+    const token = S.clerk.session ? await S.clerk.session.getToken() : null;
+    let res;
+    try { res = await fetch('/api/parse-leaves', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ text, today: today() }) }); }
+    catch { throw new Error('분석 서버에 연결하지 못했습니다'); }
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) throw new Error((data && data.error) || (res.status === 404 ? '분석 서버가 없습니다. Vercel에 배포된 사이트(또는 vercel dev)에서 사용하세요' : '분석하지 못했습니다'));
+    const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+    ui.aiRows = (data.items || []).map((it, i) => {
+      const { s, warns } = aiMatch(it);
+      const from = ok(it.from) ? it.from : today(), to = ok(it.to) ? it.to : from;
+      return { key: i, src: it, sid: s ? s.id : '', from, to: to < from ? from : to, memo: String(it.memo || ''), warns, on: !!s && !warns.length }; // 애매한 줄은 꺼 두고 선생님이 확인 후 켠다
+    });
+    if (!ui.aiRows.length) toast('외박 학생을 찾지 못했습니다');
+  } catch (e) { toast(e.message); }
+  ui.aiBusy = false; render();
+}
+function aiPanel(app) {
+  const ta = h('textarea', { id: 'ai-text', rows: 5, placeholder: '예) 11/28(금)~11/30(일) 외박: 3반 15번 김민준, 20412 이서연(가정 사정)\n메신저 공지나 신청 명단을 그대로 붙여넣으세요.', value: ui.aiText, oninput: e => ui.aiText = e.target.value, disabled: S.readOnly || ui.aiBusy });
+  app.append(h('div', { class: 'panel' },
+    h('div', { class: 'group-h' }, 'Claude로 붙여넣어 등록'),
+    h('div', { class: 'field' }, h('label', { for: 'ai-text' }, '외박 안내 글을 붙여넣으면 Claude가 학생과 기간을 찾아 줍니다. 등록 전에 확인 화면이 나옵니다.'), ta),
+    h('div', { class: 'row', style: 'gap:8px;align-items:center' },
+      h('button', { class: 'btn primary', disabled: S.readOnly || ui.aiBusy, onclick: aiAnalyze }, ui.aiBusy ? '분석하는 중…' : 'Claude로 분석'),
+      ui.aiText ? h('button', { class: 'btn', disabled: ui.aiBusy, onclick: () => { ui.aiText = ''; render(); } }, '지우기') : null,
+      h('span', { class: 'muted', style: 'font-size:12px' }, '붙여넣은 글은 분석을 위해 Claude(Anthropic)로 보내집니다.'))));
+  if (!ui.aiRows) return;
+
+  const rows = ui.aiRows;
+  const opts = S.students.slice().sort(byNo);
+  const overlap = r => r.sid && S.leaves.find(l => l.sid === r.sid && l.from <= r.to && r.from <= l.to);
+  const chosen = rows.filter(r => r.on && r.sid);
+  const box = h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '등록 전 확인', h('span', { class: 'muted tnum', style: 'font-weight:400' }, `${rows.length}건 찾음 · ${chosen.length}건 선택`)));
+  if (!rows.length) box.append(h('p', { class: 'muted', style: 'margin:0' }, '외박 학생을 찾지 못했습니다. 내용을 확인하고 다시 분석하거나 아래에서 직접 등록하세요.'));
+  box.append(h('div', null, rows.map(r => {
+    const ov = overlap(r), src = r.src;
+    const warns = r.warns.concat(r.sid ? [] : ['학생을 골라야 등록할 수 있습니다'], ov ? [`이미 겹치는 외박이 있습니다 (${ov.from === ov.to ? fmt(ov.from) : fmt(ov.from) + ' ~ ' + fmt(ov.to)})`] : [], src.note ? ['Claude 메모: ' + src.note] : []);
+    const sel = h('select', { 'aria-label': '학생', disabled: S.readOnly, onchange: e => { r.sid = e.target.value; r.on = !!r.sid; r.warns = []; render(); } },
+      h('option', { value: '' }, '학생 고르기'), opts.map(x => { const o = h('option', { value: x.id }, `${x.cls}반 ${x.no}번 ${x.name}`); if (x.id === r.sid) o.selected = true; return o; }));
+    return h('div', { class: 'ai-row' + (r.on ? '' : ' off') },
+      h('input', { type: 'checkbox', checked: r.on, disabled: S.readOnly || !r.sid, 'aria-label': '이 줄 등록', onchange: e => { r.on = e.target.checked; render(); } }),
+      h('div', null,
+        h('div', { class: 'src' }, '글에서 찾은 내용: ' + [src.cls ? src.cls + '반' : '', src.no ? src.no + '번' : '', src.name, src.from === src.to ? src.from : `${src.from} ~ ${src.to}`, src.memo].filter(Boolean).join(' ')),
+        h('div', { class: 'ai-fields' },
+          h('div', { class: 'field' }, h('span', { class: 'lbl' }, '학생'), sel),
+          dateField('ai-from-' + r.key, r.from, d => { r.from = d; if (r.to < d) r.to = d; render(); }, '시작일'),
+          dateField('ai-to-' + r.key, r.to, d => { r.to = d < r.from ? r.from : d; render(); }, '종료일'),
+          h('div', { class: 'field' }, h('span', { class: 'lbl' }, '사유'), h('input', { type: 'text', value: r.memo, 'aria-label': '사유', oninput: e => r.memo = e.target.value }))),
+        warns.map(w => h('div', { class: 'ai-warn' }, w))));
+  })));
+  box.append(h('div', { class: 'row', style: 'gap:8px' },
+    h('button', { class: 'btn', onclick: () => { ui.aiRows = null; render(); } }, '취소'),
+    h('button', { class: 'btn primary', disabled: S.readOnly || !chosen.length, onclick: async () => {
+      const list = rows.filter(r => r.on && r.sid).map(r => ({ sid: r.sid, from: r.from, to: r.to < r.from ? r.from : r.to, memo: r.memo.trim() }));
+      const ok = await guarded(() => API.addLeaves(list), `${list.length}건의 외박이 등록되었습니다`);
+      if (ok) { ui.aiRows = null; ui.aiText = ''; render(); }
+    } }, chosen.length ? `선택한 ${chosen.length}건 등록` : '등록할 줄을 고르세요')));
+  app.append(box);
+}
+
 // ----- leave -----
 function vLeave(app) {
   if (!S.ready) { app.append(h('p', { class: 'muted' }, '불러오는 중…')); return; }
   if (!S.students.length) return noStudents(app);
+  aiPanel(app);
   const list = classStudents(ui.leaveCls);
   // 고른 학생: 지금 반 학생만 남긴다(반을 바꾸면 비워진다)
   const picked = list.filter(s => ui.leaveSel[s.id]);

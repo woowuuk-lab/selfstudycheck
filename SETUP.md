@@ -45,7 +45,11 @@ window.APP_CONFIG = {
 2. **Add New → Project**에서 `woowuuk-lab/selfstudycheck` 저장소를 **Import** 합니다.
 3. Framework Preset은 **Other**로 두고, 빌드 설정은 비워 둔 채 **Deploy**를 누릅니다.
 4. 배포가 끝나면 `https://selfstudycheck-xxxx.vercel.app` 같은 주소가 생깁니다.
-   - 운영용 브랜치를 `clerk`로 쓰려면 **Settings → Git → Production Branch**를 `clerk`로 바꾸거나, `clerk` 브랜치를 `main`에 합칩니다.
+   - 운영용 브랜치는 `main`입니다. **Settings → Git → Production Branch**가 `main`인지 확인합니다.
+5. 외박 붙여넣기(Claude 분석)를 쓰려면 **Settings → Environment Variables**에 아래 세 값을 넣고 다시 배포합니다.
+   - `ANTHROPIC_API_KEY` — https://platform.claude.com 에서 만든 Claude API 키. 서버에만 두는 비밀 값이므로 `config.js`에는 절대 넣지 않습니다.
+   - `SUPABASE_URL`, `SUPABASE_ANON_KEY` — `config.js`의 `supabaseUrl`, `supabaseAnonKey`와 같은 값. 분석을 부른 사람이 승인된 선생님인지 확인할 때 씁니다.
+   - 분석 한 번마다 Claude API 사용료가 듭니다.
 
 ## 5. 처음 쓰기
 
