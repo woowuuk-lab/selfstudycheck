@@ -16,7 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `config.js` — Clerk 공개 키, Supabase 주소·anon 키. 공개되어도 되는 값만 넣는다. service_role 키나 Clerk Secret 키는 절대 넣지 않는다.
 - `api/parse-leaves.js` — Vercel 서버 함수. 외박 설정 화면에 붙여넣은 글을 Claude(`claude-opus-5-5`, 구조화 출력)로 읽어 외박 목록 JSON을 돌려준다. 저장은 하지 않는다. 호출한 사람의 Clerk 토큰으로 Supabase `is_member` RPC를 불러 승인된 선생님인지 확인한다. Vercel 환경 변수 `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`가 필요하다.
 - `package.json` — 서버 함수가 쓰는 `@anthropic-ai/sdk`. 화면(index.html)은 여전히 빌드 없이 그대로 올라간다.
-- `supabase/sunjin.sql`, `supabase/sunjin_academy.sql`, `supabase/weekend_academy.sql` — 스프레드시트에서 옮긴 선진실 명단, 선진실 학생 학원 일정(통째로 바꿈), 토요일 오전·일요일 오후 학원 일정(더하기만 함). 이 순서로 실행한다.
+- `supabase/import_sheet.sql` — 스프레드시트 자료 가져오기: 선진실 명단, 선진실 학생 학원 일정(통째로 바꿈), 토요일 오전·일요일 오후 학원 일정(더하기만 함). `schema.sql` 다음에 **처음 한 번만** 실행한다. 다시 실행하면 앱에서 고친 선진실 표시·학원 일정이 시트대로 되돌아간다.
 - `supabase/schema.sql` — 표, 행 단위 보안(RLS) 정책, 권한 함수, 실시간 반영 설정. 여러 번 실행해도 되게 작성되어 있다.
 
 ## 명령어
@@ -48,7 +48,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **화면 이동**: 해시로 바꾼다. 화면은 `home`, `check`, `absent`, `edit`(탭 `day`/`academy`/`students`), `leave`, `stats`(결석 통계), `admin`(관리자만).
 - **결석 통계** (`vStats`): 기간 안의 `records`를 1000줄씩 나눠 모두 읽고(`loadStatRows`, 결과는 `ui.stats`에 따로 두고 `S.recs` 캐시는 건드리지 않음), 저장된 `결석`만 학생 id별로 센다. 반 필터는 학생의 지금 반 기준이다. 기록이 바뀌면 `statsRev`를 올려 다시 읽는다.
 - **상태 결정 규칙** (모든 화면에서 똑같이): `effective(stu, date, p)`는 저장된 기록 값을 먼저 쓰고, 없으면 `autoStatus`(외박 기간이면 외박, 그 요일의 `academy.slots`에 교시가 있으면 학원, 선진실 학생이면 선진실), 그것도 없으면 미체크다. 자동 상태는 `records`에 **저장하지 않는다**. 학원 일정이 없는 칸도 체크 화면에서 학원을 고를 수 있고(붉은색 `학원x` 표시), 결석자 확인에서는 "일정 외 학원"으로 따로 모인다.
-- **선진실**: 체크 화면의 반 고르기에만 `선진실`(`SJ`)이 있다. 반마다 `sunjin`인 학생을 모아 보여 주고, 저장은 각 학생의 원래 반 `records` 줄에 한다. 명단은 `supabase/sunjin.sql`로 넣는다.
+- **선진실**: 체크 화면의 반 고르기에만 `선진실`(`SJ`)이 있다. 반마다 `sunjin`인 학생을 모아 보여 주고, 저장은 각 학생의 원래 반 `records` 줄에 한다. 명단은 `supabase/import_sheet.sql`로 처음에 넣는다.
 - **외박 붙여넣기** (`aiPanel`): 글을 `/api/parse-leaves`로 보내고, 결과를 `aiMatch`로 명단과 맞춰 `ui.aiRows` 확인 화면에 보여 준다. 선생님이 학생·날짜를 고치고 등록을 눌러야 `API.addLeaves`로 저장된다. 애매한 줄(학생을 못 찾음, 이름이 다름)은 꺼진 채로 나온다.
 - **저장**: 모든 쓰기는 `guarded()`를 거친다(오류 알림, 성공 시 다시 그리기). 학생·외박은 `API` 객체, 출결은 `saveMarks(date, cls, patch)`가 서버의 최신 (날짜, 반) 줄을 읽어 patch 칸만 바꿔 upsert한다. 체크 화면은 바뀐 칸만 patch로 보낸다. patch 값이 null이면 그 칸을 지운다. 쓰기 뒤에는 해당 표를 다시 읽는다.
 

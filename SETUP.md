@@ -22,6 +22,8 @@
 1. https://supabase.com/dashboard 에서 **New project**를 만듭니다. 지역은 `Northeast Asia (Seoul)`을 고르세요.
 2. **Authentication → Sign In / Providers → Third Party Auth → Add provider → Clerk**를 누릅니다. 1-4에서 복사한 Clerk domain을 붙여넣고 저장합니다.
 3. **SQL Editor**를 열고, 이 저장소의 `supabase/schema.sql` 내용을 전부 붙여넣은 뒤 **Run**을 누릅니다.
+   - 이어서 `supabase/import_sheet.sql`(스프레드시트의 선진실 명단·학원 일정)도 붙여넣고 **Run**을 누릅니다. 이 파일은 **처음 한 번만** 실행합니다. 나중에 다시 실행하면 앱에서 고친 선진실 표시와 학원 일정이 시트 내용으로 되돌아갑니다.
+   - `schema.sql`은 언제 다시 실행해도 데이터가 바뀌지 않습니다.
 4. **Project Settings → API**에서 다음 두 가지를 복사해 둡니다.
    - **Project URL** (`https://xxxx.supabase.co`)
    - **anon public** 키
