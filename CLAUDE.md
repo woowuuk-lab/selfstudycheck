@@ -6,9 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 "2026 2학년 자습일지"는 2학년 1~9반의 야간자율학습(야자1·야자2) 출결을 기록하는 앱이다. 요구사항은 `prd.md`, 서비스 설정 방법은 `SETUP.md`에 있다. 화면 문구는 모두 한국어다.
 
-브랜치마다 구조가 다르다.
-- `main`, `login`: claude.ai 아티팩트 버전. 로그인과 저장 모두 claude.ai 기능을 쓴다. 배포 주소는 https://claude.ai/artifact/V5bD1mgEQBY1R2tzGtKcUK
-- `clerk`: 일반 웹사이트 버전. **Clerk**로 로그인하고, **Supabase**(Postgres)에 저장하고, **Vercel**에 정적 사이트로 올린다. 아래 설명은 이 브랜치 기준이다.
+일반 웹사이트다. **Clerk**로 로그인하고, **Supabase**(Postgres)에 저장하고, **Vercel**에 정적 사이트로 올린다. 기본 브랜치는 `main`이다.
+
+예전 claude.ai 아티팩트 버전(로그인과 저장 모두 claude.ai 기능을 씀)은 커밋 `80d4aa6`에 남아 있다. 배포 주소는 https://claude.ai/artifact/V5bD1mgEQBY1R2tzGtKcUK
 
 ## 파일
 
