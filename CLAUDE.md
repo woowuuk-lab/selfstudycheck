@@ -16,6 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `config.js` — Clerk 공개 키, Supabase 주소·anon 키. 공개되어도 되는 값만 넣는다. service_role 키나 Clerk Secret 키는 절대 넣지 않는다.
 - `api/parse-leaves.js` — Vercel 서버 함수. 외박 설정 화면에 붙여넣은 글을 Claude(`claude-opus-5-5`, 구조화 출력)로 읽어 외박 목록 JSON을 돌려준다. 저장은 하지 않는다. 호출한 사람의 Clerk 토큰으로 Supabase `is_member` RPC를 불러 승인된 선생님인지 확인한다. Vercel 환경 변수 `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`가 필요하다.
 - `package.json` — 서버 함수가 쓰는 `@anthropic-ai/sdk`. 화면(index.html)은 여전히 빌드 없이 그대로 올라간다.
+- `supabase/sunjin.sql`, `supabase/sunjin_academy.sql`, `supabase/weekend_academy.sql` — 스프레드시트에서 옮긴 선진실 명단, 선진실 학생 학원 일정(통째로 바꿈), 토요일 오전·일요일 오후 학원 일정(더하기만 함). 이 순서로 실행한다.
 - `supabase/schema.sql` — 표, 행 단위 보안(RLS) 정책, 권한 함수, 실시간 반영 설정. 여러 번 실행해도 되게 작성되어 있다.
 
 ## 명령어
