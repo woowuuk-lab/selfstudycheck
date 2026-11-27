@@ -63,7 +63,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 RLS 요약: 데이터 표 3개는 `is_member()`만 읽기·쓰기. `members`는 본인 또는 회원이 읽고 관리자만 쓴다. 관리자는 한 명뿐이다(`members_one_admin` 고유 색인). 앱에서는 관리자를 내리거나 지울 수 없다(`keep_admin` 트리거). 관리자를 바꿀 때는 Supabase Table Editor에서 직접 고친다. `requests`는 본인이 넣고(회원이 아닐 때만) 본인·관리자가 읽고 지운다.
 
-- 상태 값은 한국어 문자열 `출석`, `결석`, `학원`, `선진실`, `외박`이다. 교시 키 `p1`/`p2`는 `PERIODS`에서 화면 이름과 연결된다.
+- 상태 값은 한국어 문자열 `출석`, `결석`, `학원`, `선진실`, `외박`이다. 교시 키는 `ALL_PERIODS`에서 화면 이름과 연결된다: 평일 `p1`/`p2`(야자1·2), 토요일은 `a1`/`a2`(오전1·2)가, 일요일은 `n1`/`n2`(오후1·2)가 앞에 더 있다. 그날의 교시는 `periodsOf(날짜)`로 구한다.
 - 화면에서 쓰는 외박 필드 이름은 `from`/`to`이고, DB 열 이름은 `from_date`/`to_date`다. 변환은 `loadLeaves`와 `API.addLeaves`(여러 명을 한 번에 넣음)가 한다.
 
 ## 제약 사항
