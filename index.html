@@ -157,6 +157,8 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
   .psheet + .psheet { margin-top: 0; }
   .psheet:last-child { break-after: auto; }
 }
+.datenav { display: flex; gap: 4px; align-items: stretch; }
+.datenav .btn { padding: 0 10px; min-width: 38px; }
 .ai-row { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .ai-row:first-child { border-top: 0; }
 .ai-row .ai-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
@@ -581,9 +583,12 @@ function noStudents(app) {
     h('button', { class: 'btn primary', onclick: () => { ui.editTab = 'students'; go('edit'); } }, '학생 명단 등록하기'))));
 }
 
-function dateField(id, val, onchange, label = '날짜') {
-  return h('div', { class: 'field' }, h('label', { for: id }, label),
-    h('input', { type: 'date', id, value: val, onchange: e => { if (e.target.value) onchange(e.target.value); } }));
+function dateField(id, val, onchange, label = '날짜', nav = false) {
+  const input = h('input', { type: 'date', id, value: val, onchange: e => { if (e.target.value) onchange(e.target.value); } });
+  // nav: 날짜 칸 양옆에 하루 전·다음 날로 옮기는 화살표를 붙인다 (조회 화면용)
+  return h('div', { class: 'field' }, h('label', { for: id }, label), !nav ? input : h('div', { class: 'datenav' },
+    h('button', { class: 'btn', 'aria-label': '이전 날짜', title: '이전 날짜', onclick: () => onchange(addDays(val, -1)) }, '◀'), input,
+    h('button', { class: 'btn', 'aria-label': '다음 날짜', title: '다음 날짜', onclick: () => onchange(addDays(val, 1)) }, '▶')));
 }
 function classChips(cur, onpick, withAll, withSj) {
   const list = [...(withAll ? [0] : []), ...CLASSES, ...(withSj ? [SJ] : [])];
@@ -660,7 +665,7 @@ function seatMap(app, list, saved, set, label) {
 function vCheck(app, bar) {
   watchDate(ui.date);
   const sj = ui.cls === SJ; // 선진실: 반마다 있는 선진실 학생을 모아 본다. 기록은 각자 원래 반 줄에 저장된다.
-  app.append(h('div', { class: 'panel' }, h('div', { class: 'row' }, dateField('check-date', ui.date, d => { ui.date = d; render(); })),
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'row' }, dateField('check-date', ui.date, d => { ui.date = d; render(); }, '날짜', true)),
     classChips(ui.cls, c => { ui.cls = c; render(); }, false, true)));
   if (!S.ready) { app.append(h('p', { class: 'muted' }, '불러오는 중…')); return; }
   const list = sj ? S.students.filter(s => s.sunjin).sort(byNo) : classStudents(ui.cls);
@@ -740,7 +745,7 @@ function vCheck(app, bar) {
 // ----- absent -----
 function vAbsent(app) {
   watchDate(ui.absDate);
-  app.append(h('div', { class: 'panel' }, h('div', { class: 'row' }, dateField('abs-date', ui.absDate, d => { ui.absDate = d; render(); })),
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'row' }, dateField('abs-date', ui.absDate, d => { ui.absDate = d; render(); }, '날짜', true)),
     classChips(ui.absCls, c => { ui.absCls = c; render(); }, true)));
   if (!S.ready) { app.append(h('p', { class: 'muted' }, '불러오는 중…')); return; }
   if (!S.students.length) return noStudents(app);
@@ -833,7 +838,7 @@ function vPrint(app) {
   const dates = Array.from({ length: 7 }, (_, i) => addDays(ui.prFrom, i));
   dates.forEach(d => watchDate(d, dates));
   app.append(h('div', { class: 'panel no-print' },
-    h('div', { class: 'row' }, dateField('pr-from', ui.prFrom, d => { ui.prFrom = d; render(); }, '시작 날짜'),
+    h('div', { class: 'row' }, dateField('pr-from', ui.prFrom, d => { ui.prFrom = d; render(); }, '시작 날짜', true),
       h('div', { class: 'field' }, h('span', { class: 'lbl' }, '기간'), h('span', { style: 'padding-top:6px' }, `${fmt(dates[0])} ~ ${fmt(dates[6])} (7일)`))),
     classChips(ui.prCls, c => { ui.prCls = c; render(); }, true, true),
     h('div', { class: 'muted', style: 'font-size:13px' }, '"전체"는 1~9반을 한 반에 한 장씩 인쇄합니다. 저장된 기록과 학원·외박·선진실 자동 표시가 채워지고, 빈 칸은 손으로 체크할 수 있게 비워 둡니다. 가로(A4)로 인쇄됩니다.')));
@@ -915,7 +920,7 @@ function eDay(app, bar) {
   if (ui.cls === SJ) ui.cls = 1; // 선진실은 체크 화면에만 있다
   watchDate(ui.date);
   app.append(h('div', { class: 'panel' },
-    h('div', { class: 'row' }, dateField('edit-date', ui.date, d => { ui.date = d; render(); }),
+    h('div', { class: 'row' }, dateField('edit-date', ui.date, d => { ui.date = d; render(); }, '날짜', true),
       h('div', { class: 'field' }, h('span', { class: 'lbl' }, '교시'), h('div', { class: 'chips' }, PERIODS.map(p => h('button', { class: 'chip', 'aria-pressed': String(ui.period === p.k), onclick: () => { ui.period = p.k; render(); } }, p.label))))),
     classChips(ui.cls, c => { ui.cls = c; render(); })));
   if (!S.students.length) return noStudents(app);
