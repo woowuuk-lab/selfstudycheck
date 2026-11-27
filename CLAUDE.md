@@ -43,8 +43,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **화면 그리기**: `render()`가 `#app`과 하단 저장 바 `#bar`를 `h()`로 처음부터 다시 만든다. 사용자 데이터는 텍스트 노드로만 넣는다. 다시 그리기는 `scheduleRender()`를 거치고, 텍스트 입력 중이면 미룬다. Clerk 로그인 창(`signInEl`)은 한 번만 만들어 다시 붙인다.
 - **화면 이동**: 해시로 바꾼다. 화면은 `home`, `check`, `absent`, `edit`(탭 `day`/`academy`/`students`), `leave`, `stats`(결석 통계), `admin`(관리자만).
 - **결석 통계** (`vStats`): 기간 안의 `records`를 1000줄씩 나눠 모두 읽고(`loadStatRows`, 결과는 `ui.stats`에 따로 두고 `S.recs` 캐시는 건드리지 않음), 저장된 `결석`만 학생 id별로 센다. 반 필터는 학생의 지금 반 기준이다. 기록이 바뀌면 `statsRev`를 올려 다시 읽는다.
-- **상태 결정 규칙** (모든 화면에서 똑같이): `effective(stu, date, p)`는 저장된 기록 값을 먼저 쓰고, 없으면 `autoStatus`(외박 기간이면 외박, 그 요일의 `academy.slots`에 교시가 있으면 학원), 그것도 없으면 미체크다. 자동 상태는 `records`에 **저장하지 않는다**.
-- **저장**: 모든 쓰기는 `guarded()`를 거친다(오류 알림, 성공 시 다시 그리기). 학생·외박은 `API` 객체, 출결은 `saveMarks(date, cls, patch)`가 `records`의 (날짜, 반) 한 줄을 upsert한다. patch 값이 null이면 그 칸을 지운다. 쓰기 뒤에는 해당 표를 다시 읽는다.
+- **상태 결정 규칙** (모든 화면에서 똑같이): `effective(stu, date, p)`는 저장된 기록 값을 먼저 쓰고, 없으면 `autoStatus`(외박 기간이면 외박, 그 요일의 `academy.slots`에 교시가 있으면 학원, 선진실 학생이면 선진실), 그것도 없으면 미체크다. 자동 상태는 `records`에 **저장하지 않는다**.
+- **선진실**: 체크 화면의 반 고르기에만 `선진실`(`SJ`)이 있다. 반마다 `sunjin`인 학생을 모아 보여 주고, 저장은 각 학생의 원래 반 `records` 줄에 한다. 명단은 `supabase/sunjin.sql`로 넣는다.
+- **저장**: 모든 쓰기는 `guarded()`를 거친다(오류 알림, 성공 시 다시 그리기). 학생·외박은 `API` 객체, 출결은 `saveMarks(date, cls, patch)`가 서버의 최신 (날짜, 반) 줄을 읽어 patch 칸만 바꿔 upsert한다. 체크 화면은 바뀐 칸만 patch로 보낸다. patch 값이 null이면 그 칸을 지운다. 쓰기 뒤에는 해당 표를 다시 읽는다.
 
 ## 데이터 구조 (Supabase)
 
@@ -52,13 +53,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 |---|---|---|
 | `members` | `user_id`(Clerk id) | `name`, `email`, `role`(`teacher`/`admin`), `approved_at`, `approved_by` |
 | `requests` | `user_id` | `name`, `email`, `requested_at` |
-| `students` | `id`(uuid) | `cls`, `no`, `name`, `academy` jsonb `{slots:{"요일(0=일)":["p1","p2"]}}` (예전 `{days, periods}` 형식은 `normAcademy`가 읽을 때 바꿈) |
+| `students` | `id`(uuid) | `cls`, `no`, `name`, `sunjin`(선진실 학생 여부), `academy` jsonb `{slots:{"요일(0=일)":["p1","p2"]}}` (예전 `{days, periods}` 형식은 `normAcademy`가 읽을 때 바꿈) |
 | `leaves` | `id`(uuid) | `sid`→students(삭제 시 같이 삭제), `from_date`, `to_date`(포함), `memo`, `created_by` |
 | `records` | (`date`, `cls`) | `marks` jsonb `{학생id: {p1?, p2?}}`, `updated_at`, `updated_by` |
 
 RLS 요약: 데이터 표 3개는 `is_member()`만 읽기·쓰기. `members`는 본인 또는 회원이 읽고 관리자만 쓴다. 관리자는 한 명뿐이다(`members_one_admin` 고유 색인). 앱에서는 관리자를 내리거나 지울 수 없다(`keep_admin` 트리거). 관리자를 바꿀 때는 Supabase Table Editor에서 직접 고친다. `requests`는 본인이 넣고(회원이 아닐 때만) 본인·관리자가 읽고 지운다.
 
-- 상태 값은 한국어 문자열 `출석`, `결석`, `학원`, `외박`이다. 교시 키 `p1`/`p2`는 `PERIODS`에서 화면 이름과 연결된다.
+- 상태 값은 한국어 문자열 `출석`, `결석`, `학원`, `선진실`, `외박`이다. 교시 키 `p1`/`p2`는 `PERIODS`에서 화면 이름과 연결된다.
 - 화면에서 쓰는 외박 필드 이름은 `from`/`to`이고, DB 열 이름은 `from_date`/`to_date`다. 변환은 `loadLeaves`와 `API.addLeaves`(여러 명을 한 번에 넣음)가 한다.
 
 ## 제약 사항

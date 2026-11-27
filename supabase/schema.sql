@@ -47,6 +47,9 @@ create table if not exists public.records (
   primary key (date, cls)
 );
 
+-- 선진실 학생 표시 (이미 만든 표에도 열을 더한다)
+alter table public.students add column if not exists sunjin boolean not null default false;
+
 -- 반 범위를 1~9반으로 (이미 만든 표도 고친다)
 alter table public.students drop constraint if exists students_cls_check;
 alter table public.students add  constraint students_cls_check check (cls between 1 and 9);
