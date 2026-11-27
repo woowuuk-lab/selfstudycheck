@@ -159,6 +159,8 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 }
 .datenav { display: flex; gap: 4px; align-items: stretch; }
 .datenav .btn { padding: 0 10px; min-width: 38px; }
+.datenav .dow { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; padding: 0 6px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-weight: 700; }
+.datenav .dow.sun { color: var(--bad); } .datenav .dow.sat { color: #2f6fd0; }
 .ai-row { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .ai-row:first-child { border-top: 0; }
 .ai-row .ai-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
@@ -177,6 +179,16 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .list { display: flex; flex-direction: column; }
 .item { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .item:last-child { border-bottom: 0; }
+/* 주간 외박 한 줄: 요일 · 번호 · 이름(아래에 기간·사유) · 버튼이 한 줄에 고정되고, 긴 글은 이름 칸 안에서만 줄바꿈된다 */
+.wk-item { display: grid; grid-template-columns: 64px 36px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.wk-item:last-child { border-bottom: 0; }
+.wk-item .pill { justify-content: center; }
+.wk-item .wk-who { min-width: 0; }
+.wk-item .wk-who .sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.wk-item .acts { display: flex; gap: 6px; }
+.wk-item .acts .btn { padding: 6px 10px; white-space: nowrap; }
+@media (max-width: 520px) { .wk-item { grid-template-columns: 56px 34px minmax(0, 1fr); } .wk-item .acts { grid-column: 3; } }
+.wk-item .edit { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .item .grow { flex: 1 1 160px; min-width: 0; }
 .group-h { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
 
@@ -262,7 +274,7 @@ const S = {
 };
 const ui = {
   view: 'home', date: today(), absDate: yesterday(), cls: 1, period: 'p1', absCls: 0,
-  editTab: 'day', stuCls: 1, acaCls: 1, leaveCls: 1, leaveSel: {}, leaveFrom: today(), leaveTo: today(), leaveMemo: '',
+  editTab: 'day', stuCls: 1, acaCls: 1, leaveCls: 1, leaveSel: {}, wkCls: 0, wkOff: 0, wkEdit: '', wkDraft: null, leaveFrom: today(), leaveTo: today(), leaveMemo: '',
   statFrom: monthRange(0)[0], statTo: monthRange(0)[1], statCls: 0, statAll: false, stats: null,
   draft: null, draftKey: '', dirty: false, sjView: 'seat', sjPeriod: 'p1', prFrom: today(), prCls: 0, aiText: '', aiBusy: false, aiRows: null, armed: '', bulk: '', editDraft: null, editKey: '', editDirty: false,
 };
@@ -463,6 +475,7 @@ const API = {
   deleteStudent: id => S.sb.from('students').delete().eq('id', id).then(q).then(() => Promise.all([loadStudents(), loadLeaves()])),
   addStudents: rows => S.sb.from('students').insert(rows).then(q).then(loadStudents),
   addLeaves: ls => S.sb.from('leaves').insert(ls.map(l => ({ sid: l.sid, from_date: l.from, to_date: l.to, memo: l.memo }))).then(q).then(loadLeaves),
+  updateLeave: (id, l) => S.sb.from('leaves').update({ from_date: l.from, to_date: l.to, memo: l.memo }).eq('id', id).then(q).then(loadLeaves),
   deleteLeave: id => S.sb.from('leaves').delete().eq('id', id).then(q).then(loadLeaves),
 };
 
@@ -592,10 +605,13 @@ function noStudents(app) {
 
 function dateField(id, val, onchange, label = '날짜', nav = false) {
   const input = h('input', { type: 'date', id, value: val, onchange: e => { if (e.target.value) onchange(e.target.value); } });
+  // 날짜 입력 칸은 요일을 보여 주지 않으므로 옆에 요일을 붙인다. 토·일은 색으로 구분한다.
+  const w = /^\d{4}-\d{2}-\d{2}$/.test(val || '') ? dow(val) : -1;
+  const day = w < 0 ? null : h('span', { class: 'dow' + (w === 0 ? ' sun' : w === 6 ? ' sat' : ''), 'aria-hidden': 'true' }, DOW[w]);
   // nav: 날짜 칸 양옆에 하루 전·다음 날로 옮기는 화살표를 붙인다 (조회 화면용)
-  return h('div', { class: 'field' }, h('label', { for: id }, label), !nav ? input : h('div', { class: 'datenav' },
-    h('button', { class: 'btn', 'aria-label': '이전 날짜', title: '이전 날짜', onclick: () => onchange(addDays(val, -1)) }, '◀'), input,
-    h('button', { class: 'btn', 'aria-label': '다음 날짜', title: '다음 날짜', onclick: () => onchange(addDays(val, 1)) }, '▶')));
+  return h('div', { class: 'field' }, h('label', { for: id }, label), h('div', { class: 'datenav' },
+    nav ? h('button', { class: 'btn', 'aria-label': '이전 날짜', title: '이전 날짜', onclick: () => onchange(addDays(val, -1)) }, '◀') : null, input, day,
+    nav ? h('button', { class: 'btn', 'aria-label': '다음 날짜', title: '다음 날짜', onclick: () => onchange(addDays(val, 1)) }, '▶') : null));
 }
 function classChips(cur, onpick, withAll, withSj) {
   const list = [...(withAll ? [0] : []), ...CLASSES, ...(withSj ? [SJ] : [])];
@@ -1107,6 +1123,62 @@ function aiPanel(app) {
   app.append(box);
 }
 
+// ----- leave: 이번 주 외박 학생 (반별) -----
+// 이번 주 월~일에 하루라도 걸친 외박을 반별로 모아 보고, 수정·삭제한다. 버튼으로 앞뒤 주로 옮긴다.
+function weekLeaves(app) {
+  const t = today(), w = dow(t);
+  const mon = addDays(t, -((w + 6) % 7) + ui.wkOff * 7), sun = addDays(mon, 6);
+  const rows = S.leaves.filter(l => l.from <= sun && mon <= l.to).map(l => ({ l, s: stuById(l.sid) }))
+    .filter(x => x.s && (!ui.wkCls || x.s.cls === ui.wkCls)).sort((a, b) => byNo(a.s, b.s) || a.l.from.localeCompare(b.l.from));
+  // 이 주 안에서 외박하는 요일. 사흘 이상 이어지면 "금~일"처럼 줄인다.
+  const days = l => { const ds = Array.from({ length: 7 }, (_, i) => addDays(mon, i)).filter(d => l.from <= d && d <= l.to).map(d => DOW[dow(d)]);
+    return ds.length > 2 ? ds[0] + '~' + ds[ds.length - 1] : ds.join('·'); };
+  const title = ui.wkOff === 0 ? '이번 주 외박' : ui.wkOff === 1 ? '다음 주 외박' : ui.wkOff === -1 ? '지난주 외박' : '주간 외박';
+  const nStu = new Set(rows.map(x => x.s.id)).size;
+  const panel = h('div', { class: 'panel' },
+    h('div', { class: 'group-h' }, title, h('span', { class: 'muted tnum', style: 'font-weight:400' }, `${fmt(mon)} ~ ${fmt(sun)} · ${nStu}명`)),
+    h('div', { class: 'row', style: 'gap:6px;align-items:center' },
+      h('button', { class: 'chip sm', onclick: () => { ui.wkOff--; render(); } }, '◀ 이전 주'),
+      ui.wkOff ? h('button', { class: 'chip sm', onclick: () => { ui.wkOff = 0; render(); } }, '이번 주') : null,
+      h('button', { class: 'chip sm', onclick: () => { ui.wkOff++; render(); } }, '다음 주 ▶')),
+    classChips(ui.wkCls, c => { ui.wkCls = c; render(); }, true));
+  if (!rows.length) panel.append(h('p', { class: 'muted', style: 'margin:0' }, (ui.wkCls ? ui.wkCls + '반에 ' : '') + '이 주에 외박하는 학생이 없습니다.'));
+  const byCls = {};
+  rows.forEach(x => { (byCls[x.s.cls] = byCls[x.s.cls] || []).push(x); });
+  Object.keys(byCls).map(Number).sort((a, b) => a - b).forEach(c => {
+    const xs = byCls[c];
+    panel.append(h('div', null,
+      h('div', { class: 'lbl', style: 'margin:6px 0 2px' }, `${c}반 · ${new Set(xs.map(x => x.s.id)).size}명`),
+      h('div', { class: 'list' }, xs.map(x => wkItem(x, days)))));
+  });
+  app.append(panel);
+}
+
+// 주간 외박 한 줄: 수정(기간·사유)과 두 번 눌러 삭제
+function wkItem({ l, s }, days) {
+  const head = [h('span', { class: 'pill s-외박' }, days(l)), h('span', { class: 'tnum muted' }, s.no + '번')];
+  if (ui.wkEdit === l.id && ui.wkDraft) {
+    const d = ui.wkDraft;
+    return h('div', { class: 'wk-item' }, head, h('b', { class: 'wk-who' }, s.name), h('span'),
+      h('div', { class: 'edit' },
+        dateField('wk-from-' + l.id, d.from, v => { d.from = v; if (d.to < v) d.to = v; render(); }, '시작일'),
+        dateField('wk-to-' + l.id, d.to, v => { d.to = v < d.from ? d.from : v; render(); }, '종료일'),
+        h('div', { class: 'field' }, h('label', { for: 'wk-memo-' + l.id }, '사유'), h('input', { type: 'text', id: 'wk-memo-' + l.id, value: d.memo, oninput: e => d.memo = e.target.value })),
+        h('div', { class: 'row', style: 'gap:6px' },
+          h('button', { class: 'btn', onclick: () => { ui.wkEdit = ''; ui.wkDraft = null; render(); } }, '취소'),
+          h('button', { class: 'btn primary', disabled: S.readOnly, onclick: async () => {
+            const ok = await guarded(() => API.updateLeave(l.id, { from: d.from, to: d.to < d.from ? d.from : d.to, memo: d.memo.trim() }), '외박을 수정했습니다');
+            if (ok) { ui.wkEdit = ''; ui.wkDraft = null; render(); }
+          } }, '저장'))));
+  }
+  const armed = ui.armed === l.id;
+  return h('div', { class: 'wk-item' }, head,
+    h('div', { class: 'wk-who' }, h('b', null, s.name), h('div', { class: 'sub tnum' }, (l.from === l.to ? fmt(l.from) : `${fmt(l.from)} ~ ${fmt(l.to)}`) + (l.memo ? ' · ' + l.memo : ''))),
+    h('div', { class: 'acts' }, h('button', { class: 'btn', disabled: S.readOnly, onclick: () => { ui.wkEdit = l.id; ui.wkDraft = { from: l.from, to: l.to, memo: l.memo || '' }; ui.armed = ''; render(); } }, '수정'),
+    h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
+      if (!armed) { ui.armed = l.id; render(); return; } ui.armed = ''; guarded(() => API.deleteLeave(l.id), '외박을 삭제했습니다'); } }, armed ? '정말 삭제' : '삭제')));
+}
+
 // ----- leave -----
 function vLeave(app) {
   if (!S.ready) { app.append(h('p', { class: 'muted' }, '불러오는 중…')); return; }
@@ -1140,9 +1212,9 @@ function vLeave(app) {
       if (ok) { ui.leaveMemo = ''; ui.leaveSel = {}; render(); }
     } }, picked.length ? `${picked.length}명 외박 등록` : '학생을 고르세요'))));
 
+  weekLeaves(app);
   const t = today();
   const rows = S.leaves.map(l => ({ l, s: stuById(l.sid) })).filter(x => x.s);
-  const cur = rows.filter(x => x.l.to >= t).sort((a, b) => a.l.from.localeCompare(b.l.from) || byNo(a.s, b.s));
   const past = rows.filter(x => x.l.to < t).sort((a, b) => b.l.from.localeCompare(a.l.from)).slice(0, 30);
   const item = ({ l, s }) => { const armed = ui.armed === l.id; const on = l.from <= t && t <= l.to;
     return h('div', { class: 'item' }, h('span', { class: 'pill ' + (on ? 's-외박' : 's-none') }, on ? '외박 중' : l.to < t ? '지난' : '예정'),
@@ -1150,8 +1222,6 @@ function vLeave(app) {
       h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
         if (!armed) { ui.armed = l.id; render(); return; } ui.armed = ''; guarded(() => API.deleteLeave(l.id), '외박을 삭제했습니다'); } }, armed ? '정말 삭제' : '삭제'));
   };
-  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '현재·예정 외박', h('span', { class: 'muted tnum', style: 'font-weight:400' }, cur.length + '건')),
-    cur.length ? h('div', { class: 'list' }, cur.map(item)) : h('p', { class: 'muted', style: 'margin:0' }, '등록된 외박이 없습니다.')));
   if (past.length) app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '지난 외박'), h('div', { class: 'list' }, past.map(item))));
 }
 
