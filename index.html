@@ -114,6 +114,8 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on-출석 { background: var(--ok-bg); color: var(--ok); }
 .seg button.on-결석 { background: var(--bad-bg); color: var(--bad); }
+.seg button.on-학원x { background: var(--bad); color: var(--surface); }
+.pill.s-학원x { background: var(--bad); color: var(--surface); }
 .seg button.on-학원 { background: var(--aca-bg); color: var(--aca); }
 .seg button.on-선진실 { background: var(--sj-bg); color: var(--sj); }
 /* 선진실 좌석 배치도 */
@@ -130,6 +132,7 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .seat.s-출석 { background: var(--ok-bg); box-shadow: inset 0 0 0 1px var(--ok); } .seat.s-출석 .st { color: var(--ok); }
 .seat.s-결석 { background: var(--bad-bg); } .seat.s-결석 .st { color: var(--bad); }
 .seat.s-학원 { background: var(--aca-bg); } .seat.s-학원 .st { color: var(--aca); }
+.seat.s-학원x { background: var(--bad); border-color: var(--bad); color: var(--surface); } .seat.s-학원x .st, .seat.s-학원x .sub { color: var(--surface); }
 .seat.s-외박 { background: var(--out-bg); } .seat.s-외박 .st { color: var(--out); }
 .seat.ghost { border-style: dashed; color: var(--muted); background: transparent; cursor: default; }
 /* 자습일지 출력 (스프레드시트 양식) */
@@ -631,9 +634,10 @@ function seatMap(app, list, saved, set, label) {
     const auto = autoStatus(s, ui.date, k);
     const cur = rec || auto;
     const lockedOut = auto === '외박' || rec === '외박';
-    const opts = ((auto === '학원' || saved(s, k) === '학원') ? ['학원'] : []).concat(['선진실', '결석', '출석']);
+    const sched = auto === '학원';
+    const opts = sched ? ['학원', '선진실', '결석', '출석'] : ['선진실', '결석', '출석', '학원'];
     const next = () => { const i = opts.indexOf(cur); const v = opts[(i + 1) % opts.length]; set(s, k, v === auto ? null : v); };
-    return h('button', { class: 'seat s-' + (cur || 'none'), style, disabled: S.readOnly || lockedOut, onclick: next,
+    return h('button', { class: 'seat s-' + (cur === '학원' && !sched ? '학원x' : cur || 'none'), style, disabled: S.readOnly || lockedOut, onclick: next,
       'aria-label': `${s.cls}반 ${s.no}번 ${s.name} ${plabel} ${label(cur || '미체크')}` },
       h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, label(cur || '미체크')));
   };
@@ -647,7 +651,7 @@ function seatMap(app, list, saved, set, label) {
       return h('div', { class: 'seat ghost', style, title: '선진실 명단에 없는 자리입니다' }, h('b', null, c.name), h('span', { class: 'sub tnum' }, `${c.cls}반 ${c.no}번`), h('span', { class: 'st' }, '명단에 없음'));
     }));
   app.append(h('div', { class: 'seatbox' }, grid));
-  app.append(h('p', { class: 'muted', style: 'font-size:13px;margin:0' }, `${plabel} 체크 중 · 자리를 누를 때마다 선진실 → 결석 → 교실출석으로 바뀝니다. 학원 가는 칸은 학원부터 시작합니다. 외박은 바꿀 수 없습니다.`));
+  app.append(h('p', { class: 'muted', style: 'font-size:13px;margin:0' }, `${plabel} 체크 중 · 자리를 누를 때마다 선진실 → 결석 → 교실출석 → 학원으로 바뀝니다. 학원 일정이 있는 칸은 학원부터 시작하고, 일정에 없는 학원은 붉은색입니다. 외박은 바꿀 수 없습니다.`));
   const rest = list.filter(s => !used.has(s.id));
   if (rest.length) app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '배치도에 자리가 없는 선진실 학생', h('span', { class: 'tnum' }, rest.length + '명')),
     h('div', { class: 'seatmap', style: 'grid-template-columns:repeat(auto-fill, minmax(110px, 1fr));min-width:0' }, rest.map(s => seatBtn(s, '')))));
@@ -678,27 +682,21 @@ function vCheck(app, bar) {
   const cell = (s, p) => {
     const rec = ui.draft[s.id] ? ui.draft[s.id][p.k] : null;
     const auto = autoStatus(s, ui.date, p.k);
-    const aca = auto === '학원' || saved(s, p.k) === '학원';
-    // 고를 수 있는 값. 선진실 학생은 선진실이 기본이고, 학원 가는 칸이면 학원도 고를 수 있다.
-    // 학원 가는 칸은 학원 학생이 자습에 오면 출석으로 바꾼다.
-    let opts = null;
-    if (auto !== '외박' && rec !== '외박') {
-      if (s.sunjin) opts = (aca ? ['학원'] : []).concat(['선진실', '출석', '결석']);
-      else if (aca && (!rec || rec === '학원' || rec === '출석')) opts = ['학원', '출석'];
+    const sched = auto === '학원'; // 학원 일정이 있는 칸
+    if (auto === '외박' || rec === '외박') {
+      const lv = leaveOn(s.id, ui.date);
+      return h('td', null, pill('외박'), lv && lv.memo ? h('div', { class: 'muted', style: 'font-size:12px' }, lv.memo) : null);
     }
-    if (opts) {
-      const cur = rec || auto;
-      const dflt = auto ? null : (saved(s, p.k) === '학원' ? '학원' : null); // 눌린 것을 다시 누르면 돌아갈 값
-      return h('td', null, h('div', { class: 'seg' }, opts.map(st => h('button', {
-        class: cur === st ? 'on-' + st : '', 'aria-pressed': String(cur === st), disabled: S.readOnly,
-        onclick: () => set(s, p.k, cur === st ? dflt : (st === auto ? null : st)),
-      }, label(st)))));
-    }
-    const locked = (rec === '학원' || rec === '외박') ? rec : (!rec && auto) ? auto : null;
-    if (locked) { const lv = locked === '외박' && leaveOn(s.id, ui.date); return h('td', null, pill(locked), lv && lv.memo ? h('div', { class: 'muted', style: 'font-size:12px' }, lv.memo) : null); }
-    return h('td', null, h('div', { class: 'seg' }, ['출석', '결석'].map(st => h('button', {
-      class: rec === st ? 'on-' + st : '', 'aria-pressed': String(rec === st), disabled: S.readOnly,
-      onclick: () => set(s, p.k, rec === st ? null : st),
+    // 고를 수 있는 값. 선진실 학생은 선진실이 기본이다.
+    // 학원 일정이 있는 칸은 학원이 기본이고, 자습에 오면 출석으로 바꾼다.
+    // 학원 일정이 없는 학생도 학원을 고를 수 있다(붉은색으로 표시, 결석자 확인의 "일정 외 학원"에 나온다).
+    const opts = s.sunjin ? (sched ? ['학원', '선진실', '출석', '결석'] : ['선진실', '출석', '결석', '학원'])
+      : sched ? (!rec || rec === '학원' || rec === '출석' ? ['학원', '출석'] : ['출석', '결석'])
+      : ['출석', '결석', '학원'];
+    const cur = rec || auto;
+    return h('td', null, h('div', { class: 'seg' }, opts.map(st => h('button', {
+      class: cur === st ? 'on-' + (st === '학원' && !sched ? '학원x' : st) : '', 'aria-pressed': String(cur === st), disabled: S.readOnly,
+      onclick: () => set(s, p.k, cur === st || st === auto ? null : st), // 눌린 것을 다시 누르면 일정대로(자동 상태)로 돌아간다
     }, label(st)))));
   };
   // counts
@@ -706,7 +704,7 @@ function vCheck(app, bar) {
   list.forEach(s => PERIODS.forEach(p => { const rec = ui.draft[s.id] && ui.draft[s.id][p.k]; const st = rec || autoStatus(s, ui.date, p.k); cnt[st || '미체크']++; }));
   if (!sj && !cnt.선진실) delete cnt.선진실;
   const hint = sj ? '반마다 선진실로 표시된 학생을 모았습니다. 저장하면 각 학생의 원래 반 기록에 들어갑니다.'
-    : '학원·외박·선진실은 일정대로 자동 표시됩니다. 빈 칸만 체크하세요. 학원 학생이 자습에 오면 출석을 누르세요.';
+    : '학원·외박·선진실은 일정대로 자동 표시됩니다. 빈 칸만 체크하세요. 학원 학생이 자습에 오면 출석을 누르세요. 일정에 없는 학원은 붉은색으로 표시됩니다.';
   app.append(h('div', { class: 'row', style: 'justify-content:space-between;align-items:center' },
     h('div', null, h('b', null, `${title} · ${fmt(ui.date)}`), h('div', { class: 'muted', style: 'font-size:13px' }, hint)),
     h('button', { class: 'btn', disabled: S.readOnly, onclick: () => {
@@ -747,12 +745,15 @@ function vAbsent(app) {
   if (!S.ready) { app.append(h('p', { class: 'muted' }, '불러오는 중…')); return; }
   if (!S.students.length) return noStudents(app);
   const pool = (ui.absCls ? classStudents(ui.absCls) : S.students.slice().sort(byNo));
-  const groups = { 결석: [], 학원: [], 학원출석: [], 외박: [] }; // 학원출석: 학원 일정인데 출석으로 체크된 학생
+  // 학원출석: 학원 일정인데 출석으로 체크된 학생 / 학원추가: 학원 일정이 없는데 학원으로 체크된 학생
+  const groups = { 결석: [], 학원추가: [], 학원: [], 학원출석: [], 외박: [] };
   let unchecked = 0;
   pool.forEach(s => {
     const per = {};
     PERIODS.forEach(p => { let st = effective(s, ui.absDate, p.k);
-      if ((st === '출석' || st === '선진실') && autoStatus(s, ui.absDate, p.k) === '학원') st = '학원출석';
+      const sched = autoStatus(s, ui.absDate, p.k) === '학원';
+      if ((st === '출석' || st === '선진실') && sched) st = '학원출석';
+      else if (st === '학원' && !sched) st = '학원추가';
       if (groups[st]) (per[st] = per[st] || []).push(p.label); if (!st) unchecked++; });
     Object.entries(per).forEach(([st, ps]) => groups[st].push({ s, ps }));
   });
@@ -762,7 +763,7 @@ function vAbsent(app) {
   if (!total) app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, '결석·학원·외박 학생이 없습니다.')));
   Object.entries(groups).forEach(([st, rows]) => {
     if (!rows.length) return;
-    app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, st === '학원출석' ? h('span', { class: 'pill s-출석' }, '학원 → 출석') : pill(st), h('span', { class: 'tnum' }, rows.length + '명')),
+    app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, st === '학원출석' ? h('span', { class: 'pill s-출석' }, '학원 → 출석') : st === '학원추가' ? h('span', { class: 'pill s-학원x' }, '일정 외 학원') : pill(st), h('span', { class: 'tnum' }, rows.length + '명')),
       h('div', { class: 'list' }, rows.map(({ s, ps }) => { const lv = st === '외박' && leaveOn(s.id, ui.absDate);
         return h('div', { class: 'item' }, h('span', { class: 'tnum muted', style: 'min-width:64px' }, `${s.cls}반 ${s.no}번`), h('b', { class: 'grow' }, s.name),
           h('span', { class: 'muted', style: 'font-size:13px' }, ps.join(' · ')), lv && lv.memo ? h('span', { class: 'muted', style: 'font-size:13px;flex-basis:100%' }, lv.memo) : null); }))));

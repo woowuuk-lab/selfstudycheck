@@ -46,7 +46,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **화면 그리기**: `render()`가 `#app`과 하단 저장 바 `#bar`를 `h()`로 처음부터 다시 만든다. 사용자 데이터는 텍스트 노드로만 넣는다. 다시 그리기는 `scheduleRender()`를 거치고, 텍스트 입력 중이면 미룬다. Clerk 로그인 창(`signInEl`)은 한 번만 만들어 다시 붙인다.
 - **화면 이동**: 해시로 바꾼다. 화면은 `home`, `check`, `absent`, `edit`(탭 `day`/`academy`/`students`), `leave`, `stats`(결석 통계), `admin`(관리자만).
 - **결석 통계** (`vStats`): 기간 안의 `records`를 1000줄씩 나눠 모두 읽고(`loadStatRows`, 결과는 `ui.stats`에 따로 두고 `S.recs` 캐시는 건드리지 않음), 저장된 `결석`만 학생 id별로 센다. 반 필터는 학생의 지금 반 기준이다. 기록이 바뀌면 `statsRev`를 올려 다시 읽는다.
-- **상태 결정 규칙** (모든 화면에서 똑같이): `effective(stu, date, p)`는 저장된 기록 값을 먼저 쓰고, 없으면 `autoStatus`(외박 기간이면 외박, 그 요일의 `academy.slots`에 교시가 있으면 학원, 선진실 학생이면 선진실), 그것도 없으면 미체크다. 자동 상태는 `records`에 **저장하지 않는다**.
+- **상태 결정 규칙** (모든 화면에서 똑같이): `effective(stu, date, p)`는 저장된 기록 값을 먼저 쓰고, 없으면 `autoStatus`(외박 기간이면 외박, 그 요일의 `academy.slots`에 교시가 있으면 학원, 선진실 학생이면 선진실), 그것도 없으면 미체크다. 자동 상태는 `records`에 **저장하지 않는다**. 학원 일정이 없는 칸도 체크 화면에서 학원을 고를 수 있고(붉은색 `학원x` 표시), 결석자 확인에서는 "일정 외 학원"으로 따로 모인다.
 - **선진실**: 체크 화면의 반 고르기에만 `선진실`(`SJ`)이 있다. 반마다 `sunjin`인 학생을 모아 보여 주고, 저장은 각 학생의 원래 반 `records` 줄에 한다. 명단은 `supabase/sunjin.sql`로 넣는다.
 - **외박 붙여넣기** (`aiPanel`): 글을 `/api/parse-leaves`로 보내고, 결과를 `aiMatch`로 명단과 맞춰 `ui.aiRows` 확인 화면에 보여 준다. 선생님이 학생·날짜를 고치고 등록을 눌러야 `API.addLeaves`로 저장된다. 애매한 줄(학생을 못 찾음, 이름이 다름)은 꺼진 채로 나온다.
 - **저장**: 모든 쓰기는 `guarded()`를 거친다(오류 알림, 성공 시 다시 그리기). 학생·외박은 `API` 객체, 출결은 `saveMarks(date, cls, patch)`가 서버의 최신 (날짜, 반) 줄을 읽어 patch 칸만 바꿔 upsert한다. 체크 화면은 바뀐 칸만 patch로 보낸다. patch 값이 null이면 그 칸을 지운다. 쓰기 뒤에는 해당 표를 다시 읽는다.
