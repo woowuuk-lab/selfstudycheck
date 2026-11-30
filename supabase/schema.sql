@@ -49,6 +49,10 @@ create table if not exists public.records (
 
 -- 선진실 학생 표시 (이미 만든 표에도 열을 더한다)
 alter table public.students add column if not exists sunjin boolean not null default false;
+-- 선진실 자리 (배치도에서 끌어 옮긴 자리, 예: 'B3'. 'none'이면 자리 없음. 비어 있으면 엑셀 배치도의 반·번호 자리)
+alter table public.students add column if not exists seat text;
+-- 통학 학생 표시 (켜면 모든 칸이 자동으로 통학. 선진실과 함께 켜지 않는다)
+alter table public.students add column if not exists tonghak boolean not null default false;
 
 -- 반 범위를 1~9반으로 (이미 만든 표도 고친다)
 alter table public.students drop constraint if exists students_cls_check;

@@ -14,7 +14,7 @@
   --accent: #24527a; --accent-ink: #ffffff; --accent-weak: #e3ecf5;
   --ok: #1d7a4c; --ok-bg: #e2f2e9; --bad: #bf3426; --bad-bg: #fbe6e2;
   --aca: #9a5b00; --aca-bg: #fcefd6; --out: #6345a8; --out-bg: #ede7f9; --sj: #0b6b78; --sj-bg: #dcf0f2;
-  --ska: #2f5fb3; --ska-bg: #e2eafa; --etc: #5a6270; --etc-bg: #e8ebf0;
+  --ska: #2f5fb3; --ska-bg: #e2eafa; --etc: #5a6270; --etc-bg: #e8ebf0; --th: #8a3f78; --th-bg: #f6e4f1;
   --font: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --r: 10px;
 }
@@ -22,12 +22,12 @@
   --bg: #12161d; --surface: #1a2029; --ink: #e6eaf0; --muted: #9aa5b4; --line: #2c3441;
   --accent: #7fb0e0; --accent-ink: #0f1a26; --accent-weak: #1e3146;
   --ok: #62cf96; --ok-bg: #163828; --bad: #f08a7e; --bad-bg: #43201c;
-  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; color-scheme: dark; } }
+  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; --th: #e3a3d4; --th-bg: #3a2236; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #12161d; --surface: #1a2029; --ink: #e6eaf0; --muted: #9aa5b4; --line: #2c3441;
   --accent: #7fb0e0; --accent-ink: #0f1a26; --accent-weak: #1e3146;
   --ok: #62cf96; --ok-bg: #163828; --bad: #f08a7e; --bad-bg: #43201c;
-  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; color-scheme: dark; }
+  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; --th: #e3a3d4; --th-bg: #3a2236; color-scheme: dark; }
 
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -88,6 +88,7 @@ textarea { width: 100%; box-sizing: border-box; min-height: 110px; resize: verti
 .s-외박 { color: var(--out); background: var(--out-bg); }
 .s-선진실 { color: var(--sj); background: var(--sj-bg); }
 .s-스카 { color: var(--ska); background: var(--ska-bg); }
+.s-통학 { color: var(--th); background: var(--th-bg); }
 .s-송학, .s-클라 { color: var(--ok); background: var(--ok-bg); }
 .s-기타 { color: var(--etc); background: var(--etc-bg); }
 .s-none { color: var(--muted); background: var(--bg); border: 1px dashed var(--line); }
@@ -100,6 +101,14 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--b
 tr:last-child td { border-bottom: 0; }
 td.no { width: 36px; color: var(--muted); }
 td.name { font-weight: 600; white-space: nowrap; }
+/* 틀 고정: 체크 화면 표는 칸 안에서 위아래·옆으로 넘기고, 머리줄(교시)과 앞 칸(반·번호·이름)은 늘 보인다 */
+.tablebox.freeze { overflow: auto; max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px); }
+.freeze th { z-index: 2; }
+.freeze .fz { position: sticky; background: var(--surface); z-index: 1; }
+.freeze th.fz { background: var(--bg); z-index: 3; }
+.freeze .fz.c0 { left: 0; width: 40px; min-width: 40px; max-width: 40px; box-sizing: border-box; }
+.freeze .fz.c1 { left: 40px; width: 40px; min-width: 40px; max-width: 40px; box-sizing: border-box; }
+.freeze .fz.last { box-shadow: 1px 0 0 var(--line), 4px 0 6px -4px rgba(0,0,0,.18); }
 th.num, td.num { text-align: right; width: 48px; white-space: nowrap; }
 td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .aca th, .aca td { padding: 6px 4px; }
@@ -126,10 +135,13 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .seg button.on-선진실 { background: var(--sj-bg); color: var(--sj); }
 .seg button.on-외박 { background: var(--out-bg); color: var(--out); }
 .seg button.on-스카 { background: var(--ska-bg); color: var(--ska); }
+.seg button.on-통학 { background: var(--th-bg); color: var(--th); }
 .seg button.on-송학, .seg button.on-클라 { background: var(--ok-bg); color: var(--ok); }
 .seg button.on-기타 { background: var(--etc-bg); color: var(--etc); }
 /* 선진실 좌석 배치도 */
 .seatbox { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 10px; }
+/* 컴퓨터에서 넓은 칸의 빈 곳을 끌어 화면을 옮긴다 */
+.pan-ok { cursor: grab; } .panning, .panning * { cursor: grabbing !important; user-select: none; }
 .seatmap { display: grid; gap: 6px; min-width: 760px; }
 .seat { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 58px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); text-align: left; font-size: 13px; color: var(--ink); }
 .seat b { font-size: 14px; }
@@ -148,6 +160,20 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .seat.s-송학, .seat.s-클라 { background: var(--ok-bg); border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); } .seat.s-송학 .st, .seat.s-클라 .st { color: var(--ok); }
 .seat.s-기타 { background: var(--etc-bg); border-color: var(--etc); } .seat.s-기타 .st { color: var(--etc); }
 .seat.ghost { border-style: dashed; color: var(--muted); background: transparent; cursor: default; }
+.seat.ghost.off { cursor: pointer; } .seat.ghost.off:hover { border-color: var(--sj); }
+/* 자리 끌어 옮기기 */
+.seat { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.seat.dragging { opacity: .35; }
+.drop-over { outline: 3px solid var(--accent); outline-offset: 1px; }
+.seat-drag { position: fixed; z-index: 20; pointer-events: none; transform: translate(-50%, -60%); padding: 8px 12px; border-radius: 8px;
+  background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 14px; box-shadow: 0 8px 20px rgba(0,0,0,.3); white-space: nowrap; }
+.seat-rest { border: 1px dashed var(--line); border-radius: 8px; padding: 8px; }
+/* 7번 화면 선진실: 자리 없는 학생을 오른쪽 아래에 작게 띄운다 */
+.rest-pop { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 8;
+  width: min(300px, calc(100vw - 32px)); box-sizing: border-box; max-height: 45vh; overflow-y: auto; padding: 10px; gap: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.rest-pop .seat-rest { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; padding: 6px; min-height: 44px; }
+.rest-pop .seat { min-height: 0; padding: 4px 6px; cursor: grab; } .rest-pop .seat b { font-size: 13px; } .rest-pop .seat .st { display: none; }
+.rest-pop.folded { width: auto; padding: 6px 8px; }
 /* 자습일지 출력 (스프레드시트 양식) */
 .pbox { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: #fff; padding: 12px; }
 .psheet { color: #000; background: #fff; min-width: 1000px; }
@@ -183,6 +209,8 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .ai-row.off { opacity: .5; }
 .seat-door { display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 13px; }
 .chip.sj[aria-pressed=true] { border-color: var(--sj); background: var(--sj-bg); color: var(--sj); }
+.chip.th[aria-pressed=true] { border-color: var(--th); background: var(--th-bg); color: var(--th); }
+.seat.s-통학 { background: var(--th-bg); border-color: var(--th); } .seat.s-통학 .st { color: var(--th); }
 
 .counts { display: flex; flex-wrap: wrap; gap: 6px; }
 .empty { text-align: center; padding: 28px 16px; color: var(--muted); display: flex; flex-direction: column; gap: 10px; align-items: center; }
@@ -213,14 +241,22 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
   padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .savebar .in { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
-.memo-fab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 7;
-  border: 0; border-radius: 999px; padding: 12px 18px; background: var(--accent); color: var(--accent-ink); font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
-.memo-fab .cnt { margin-left: 6px; background: var(--accent-ink); color: var(--accent); border-radius: 999px; padding: 0 7px; font-size: 12px; }
-.memo-pop { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 8;
-  width: min(360px, calc(100vw - 32px)); box-sizing: border-box; max-height: min(70vh, 520px); overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
-.memo-pop textarea { min-height: 72px; }
-.memo-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--bg); }
-.memo-item .txt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.memo-fab { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 7;
+  border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13px; background: var(--accent); color: var(--accent-ink); font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
+.memo-fab .cnt { margin-left: 6px; background: var(--accent-ink); color: var(--accent); border-radius: 999px; padding: 0 6px; font-size: 11px; }
+/* 메모 창: 작게, 오른쪽 아래 구석. 저장 바 바로 위에 붙는다 */
+.memo-pop { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 8;
+  width: min(270px, calc(100vw - 24px)); box-sizing: border-box; max-height: min(50vh, 380px); overflow-y: auto; padding: 10px; gap: 8px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.memo-pop .group-h { font-size: 13px; }
+.memo-pop .field > label { font-size: 11px; }
+.memo-pop textarea { min-height: 52px; font-size: 13px; padding: 6px 8px; }
+.memo-pop .btn { padding: 5px 10px; font-size: 13px; }
+/* 화면이 넓으면 저장 바의 오른쪽 빈 곳까지 내려 맨 아래 구석에 둔다 */
+@media (min-width: 1360px) { /* 저장 바 내용(가운데 760px)과 겹치지 않는 너비 */
+  .memo-pop, .memo-fab { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+}
+.memo-item { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 8px; background: var(--bg); }
+.memo-item .txt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .memo-item .meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 9;
   background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 14px; }
@@ -261,7 +297,7 @@ const ALL_PERIODS = [
 const PK = k => ALL_PERIODS.find(p => p.k === k);
 const periodsOfDow = w => (w === 6 ? ['a1', 'a2', 'p1', 'p2'] : w === 0 ? ['n1', 'n2', 'p1', 'p2'] : ['p1', 'p2']).map(PK);
 const periodsOf = date => periodsOfDow(new Date(date + 'T00:00:00').getDay());
-const STATUSES = ['출석', '송학', '클라', '결석', '학원', '기타', '스카', '선진실', '외박'];
+const STATUSES = ['출석', '송학', '클라', '결석', '학원', '기타', '스카', '선진실', '통학', '외박'];
 // 학원 버튼을 다시 누를 때마다 학원 → 기타 → 스카 → 학원 순으로 바뀐다
 const AWAY = ['학원', '기타', '스카'];
 // 토·일요일에만 출석 버튼을 다시 누를 때마다 출석 → 송학 → 클라 → 출석 순으로 바뀐다
@@ -288,7 +324,7 @@ const SEAT_MAP = [
   const [pos, a, b] = line.split(' ');
   const m = pos.match(/^([A-Z])(\d+)(?::(\d+))?(?:\*(\d))?$/);
   const cell = { col: m[1].charCodeAt(0) - 65, row: Number(m[2]) - 2, rows: m[3] ? Number(m[3]) - Number(m[2]) + 1 : 1, cols: m[4] ? Number(m[4]) : 1 };
-  return b ? Object.assign(cell, { cls: Number(a.slice(1, 3)), no: Number(a.slice(3)), name: b }) : Object.assign(cell, { label: a });
+  return b ? Object.assign(cell, { pos: pos.replace(/\*\d$/, ''), cls: Number(a.slice(1, 3)), no: Number(a.slice(3)), name: b }) : Object.assign(cell, { label: a });
 });
 const SEAT_COLS = 10, SEAT_ROWS = 12; // 엑셀 B~K열, 3~14행
 const SEAT_AISLE_ROWS = [1, 9];       // 비어 있는 4행·12행(0부터 센 줄 순서)은 좁은 통로로 그린다 // 자습현황 체크의 "선진실" 반 선택 값
@@ -357,6 +393,7 @@ function stuById(id) { return S.students.find(s => s.id === id); }
 function leaveOn(sid, date) { return S.leaves.find(l => l.sid === sid && l.from <= date && date <= l.to); }
 function autoStatus(stu, date, p) {
   if (leaveOn(stu.id, date)) return '외박';
+  if (stu.tonghak) return '통학'; // 통학 학생은 모든 칸이 통학 (학원 일정·선진실보다 먼저)
   const a = stu.academy;
   const k = schedKind(a, dow(date), p); if (k) return k;
   if (stu.sunjin) return '선진실';
@@ -368,7 +405,7 @@ function schedKind(a, d, p) {
   return (a.kinds && a.kinds[d] && a.kinds[d][p]) || '학원';
 }
 // 외박이 아닐 때 그 칸의 일정 종류 (체크 화면·결석자 확인에서 "일정이 있는 칸"인지 볼 때)
-function schedOf(stu, date, p) { return leaveOn(stu.id, date) ? null : schedKind(stu.academy, dow(date), p); }
+function schedOf(stu, date, p) { return leaveOn(stu.id, date) || stu.tonghak ? null : schedKind(stu.academy, dow(date), p); }
 function recMark(date, cls, sid, p) {
   const day = S.recs[date]; if (!day) return null;
   const r = day[cls]; const m = r && r.marks && r.marks[sid];
@@ -392,9 +429,14 @@ document.addEventListener('focusout', () => { if (renderPending) { renderPending
 // ---------- Supabase 읽기 ----------
 function q(res) { if (res.error) throw res.error; return res.data; }
 async function loadStudents() {
-  let res = await S.sb.from('students').select('id, cls, no, name, academy, sunjin');
-  if (res.error && /sunjin/.test(res.error.message || '')) res = await S.sb.from('students').select('id, cls, no, name, academy'); // schema.sql을 아직 다시 실행하지 않은 경우
-  S.students = q(res).map(v => ({ id: v.id, cls: Number(v.cls) || 0, no: Number(v.no) || 0, name: String(v.name || ''), academy: normAcademy(v.academy), sunjin: !!v.sunjin }));
+  // schema.sql을 아직 다시 실행하지 않아 나중에 더한 열이 없으면 그 열을 빼고 다시 읽는다
+  let cols = ['id', 'cls', 'no', 'name', 'academy', 'sunjin', 'seat', 'tonghak'], res;
+  for (;;) {
+    res = await S.sb.from('students').select(cols.join(', '));
+    const miss = res.error && ['tonghak', 'seat', 'sunjin'].find(c => cols.includes(c) && new RegExp(c).test(res.error.message || ''));
+    if (!miss) break; cols = cols.filter(c => c !== miss);
+  }
+  S.students = q(res).map(v => ({ id: v.id, cls: Number(v.cls) || 0, no: Number(v.no) || 0, name: String(v.name || ''), academy: normAcademy(v.academy), sunjin: !!v.sunjin, seat: v.seat || '', tonghak: !!v.tonghak }));
 }
 // 학원 일정: {slots: {"요일(0=일)": ["p1","p2"]}, kinds?: {"요일": {"p1": "스카"}}}. 예전 형식 {days, periods}도 읽어서 바꾼다.
 // slots에 있는 칸이 일정이고, kinds에 적힌 칸만 학원이 아닌 스카·송학·클라다(없으면 학원). 시트 가져오기 SQL과 예전 자료가 그대로 읽히도록 slots 형식은 바꾸지 않는다.
@@ -579,7 +621,7 @@ async function saveMarks(date, cls, patch) {
 }
 
 // ---------- routing ----------
-const VIEWS = ['home', 'check', 'absent', 'edit', 'leave', 'stats', 'print', 'admin'];
+const VIEWS = ['home', 'check', 'absent', 'edit', 'leave', 'stats', 'print', 'roster', 'admin'];
 function go(v) { if (location.hash !== '#' + v) location.hash = v; else { ui.view = v; render(); } }
 function fromHash() { const v = location.hash.slice(1); ui.view = VIEWS.includes(v) ? v : 'home';
   if (ui.view === 'absent') ui.absDate = yesterday(); // 결석자 확인은 열 때마다 어제 날짜로 시작한다
@@ -587,10 +629,47 @@ function fromHash() { const v = location.hash.slice(1); ui.view = VIEWS.includes
 window.addEventListener('hashchange', fromHash);
 
 // ---------- render ----------
-const TITLES = { check: '자습현황 체크하기', absent: '결석자 확인', edit: '자습일지 수정하기', leave: '외박 설정하기', stats: '결석 통계', print: '자습일지 출력', admin: '관리자 모드' };
+const TITLES = { check: '자습현황 체크하기', absent: '결석자 확인', edit: '자습일지 수정하기', leave: '외박 설정하기', stats: '결석 통계', print: '자습일지 출력', roster: '학생 명단 수정하기', admin: '관리자 모드' };
+// ----- 넓은 칸 끌어서 옮기기 (마우스) -----
+// 선진실 배치도·표처럼 옆으로 넓은 칸은 빈 곳을 누른 채 끌면 가로로 옮겨지고, 위아래로 끌면 페이지가 움직인다.
+// 학생 칸(끌어 옮기기), 버튼, 입력칸 위에서는 시작하지 않는다. 터치는 원래 손가락으로 넘길 수 있어 건드리지 않는다.
+const PAN_BOXES = '.seatbox, .tablebox';
+const PAN_SKIP = '[data-drag], button, input, select, textarea, a, label';
+let panMoved = false;
+document.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  const box = e.target.closest && e.target.closest(PAN_BOXES);
+  if (!box || e.target.closest(PAN_SKIP)) return;
+  if (box.scrollWidth <= box.clientWidth + 1 && box.scrollHeight <= box.clientHeight + 1) return; // 칸이 넘칠 때만 (보통 표의 글자는 그대로 선택할 수 있게)
+  const x0 = e.clientX, y0 = e.clientY, sl = box.scrollLeft, st = box.scrollTop, sy = window.scrollY;
+  const inner = box.scrollHeight > box.clientHeight + 1; // 틀 고정 표처럼 칸 안에서 위아래로 넘기는 경우
+  let on = false;
+  const move = ev => {
+    const dx = ev.clientX - x0, dy = ev.clientY - y0;
+    if (!on) { if (Math.hypot(dx, dy) < 4) return; on = true; document.body.classList.add('panning'); }
+    ev.preventDefault();
+    box.scrollLeft = sl - dx;
+    if (inner) box.scrollTop = st - dy; else window.scrollTo(window.scrollX, sy - dy);
+  };
+  const up = () => {
+    window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+    if (!on) return;
+    document.body.classList.remove('panning');
+    panMoved = true; setTimeout(() => { panMoved = false; }, 0); // 끌기를 끝낸 자리의 click은 무시
+  };
+  e.preventDefault(); // 글자가 선택되지 않게
+  window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+});
+document.addEventListener('click', e => { if (panMoved) { e.stopPropagation(); e.preventDefault(); } }, true);
+// 넓은 칸에는 손 모양 커서를 보여 준다
+document.addEventListener('mouseover', e => {
+  const box = e.target.closest && e.target.closest(PAN_BOXES);
+  if (box) box.classList.toggle('pan-ok', box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1);
+});
+
 // 화면을 처음부터 다시 그리면 페이지와 가로로 넘기는 칸(표·배치도)의 스크롤이 맨 왼쪽 위로 돌아간다.
 // 같은 화면을 다시 그릴 때는 그리기 전 위치를 기억해 두었다가 되돌린다. (다른 화면으로 옮길 때는 fromHash가 맨 위로 올린다)
-const SCROLL_BOXES = '.tablebox, .seatbox, .memo-pop, .pbox';
+const SCROLL_BOXES = '.tablebox, .seatbox, .memo-pop, .rest-pop, .pbox';
 let lastDrawn = '';
 function render() {
   const app = document.getElementById('app');
@@ -620,7 +699,7 @@ function draw() {
     h('h2', { style: 'flex:1;min-width:0' }, TITLES[v]),
     h('span', { class: 'muted', style: 'font-size:13px;white-space:nowrap' }, myName() + ' 선생님')));
   if (S.offline) app.append(h('div', { class: 'notice' }, '서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요. 표시된 내용이 최신이 아닐 수 있습니다.'));
-  ({ home: vHome, check: vCheck, absent: vAbsent, edit: vEdit, leave: vLeave, stats: vStats, print: vPrint, admin: vAdmin })[v](app, bar);
+  ({ home: vHome, check: vCheck, absent: vAbsent, edit: vEdit, leave: vLeave, stats: vStats, print: vPrint, roster: vRoster, admin: vAdmin })[v](app, bar);
 }
 function myName() { return (S.me && S.me.name) || '이름 없는 사용자'; }
 
@@ -716,17 +795,13 @@ function vAdmin(app) {
         } }, armed ? '정말 해제' : '권한 해제'));
     }))));
 
-  // 3. 학생 명단 수정하기: 반·번호·이름 수정, 삭제, 추가
-  app.append(h('h3', { id: 'admin-students', style: 'font-size:18px;margin:8px 0 0' }, '학생 명단 수정하기'));
-  if (!S.ready) { app.append(h('p', { class: 'muted' }, '명단을 불러오는 중입니다…')); return; }
-  eStudents(app, true);
 }
 
 function noStudents(app) {
   app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' },
     h('b', null, '아직 등록된 학생이 없습니다'),
-    h('span', null, '자습일지 수정하기 → 학생 명단에서 반별로 학생을 등록하면 체크를 시작할 수 있습니다.'),
-    h('button', { class: 'btn primary', onclick: () => { ui.editTab = 'students'; go('edit'); } }, '학생 명단 등록하기'))));
+    h('span', null, '학생 명단 수정하기(7번)에서 반별로 학생을 등록하면 체크를 시작할 수 있습니다.'),
+    h('button', { class: 'btn primary', onclick: () => { if (ui.stuCls === SJ) ui.stuCls = 1; go('roster'); } }, '학생 명단 등록하기'))));
 }
 
 function dateField(id, val, onchange, label = '날짜', nav = false) {
@@ -768,29 +843,113 @@ function vHome(app) {
   const tiles = [
     ['check', '자습현황 체크하기', '날짜와 반을 고르고 야자1·2 출석·결석 체크'],
     ['absent', '결석자 확인', '날짜·반별 결석·학원·외박 학생 보기'],
-    ['edit', '자습일지 수정하기', '날짜·교시별 수정, 학생 명단, 학원 일정 등록'],
+    ['edit', '자습일지 수정하기', '날짜·교시별 수정, 학원 일정 등록'],
     ['leave', '외박 설정하기', '외박 기간을 정하면 그날 현황에 자동 표시'],
     ['stats', '결석 통계', '기간·반별로 학생마다 결석 횟수와 날짜 보기'],
     ['print', '자습일지 출력', '고른 날부터 일주일 자습일지를 양식대로 인쇄'],
+    ['roster', '학생 명단 수정하기', '반별 이름·반·번호 수정, 추가·삭제, 선진실 학생 지정'],
   ];
   app.append(h('div', { class: 'menu' }, tiles.map(([v, t1, t2], i) => h('button', { class: 'tile', onclick: () => go(v) }, h('span', { class: 'n' }, String(i + 1)), h('b', null, t1), h('span', null, t2)))));
   if (S.isAdmin) {
     const waiting = S.requests.filter(r => !S.members[r.id]).length;
     app.append(h('button', { class: 'tile admin-tile', onclick: () => go('admin') }, h('span', { class: 'n' }, '관리자'),
       h('b', null, '관리자 모드', waiting ? h('span', { class: 'pill s-결석', style: 'margin-left:8px' }, '승인 대기 ' + waiting) : null),
-      h('span', null, '공지사항 입력, 학생 명단 수정, 접근 요청 승인, 권한 해제')));
+      h('span', null, '공지사항 입력, 접근 요청 승인, 권한 해제')));
   }
   if (S.ready && !S.students.length) noStudents(app);
   if (!S.ready && !S.noDb) app.append(h('p', { class: 'muted' }, '기록을 불러오는 중입니다…'));
 }
 
 // ----- check -----
+// ----- 선진실 자리 -----
+// 자리마다 앉는 학생: 끌어 옮겨 저장한 자리(students.seat)를 먼저 쓰고, 없으면 엑셀 배치도의 반·번호 학생. seat가 'none'이면 자리 없음.
+function seatAssign() {
+  const byPos = {}, placed = new Set();
+  const posSet = new Set(SEAT_MAP.filter(c => !c.label).map(c => c.pos));
+  S.students.forEach(s => { if (posSet.has(s.seat) && !byPos[s.seat]) { byPos[s.seat] = s; placed.add(s.id); } });
+  SEAT_MAP.forEach(c => {
+    if (c.label || byPos[c.pos]) return;
+    const s = S.students.find(x => x.cls === c.cls && x.no === c.no);
+    if (s && !placed.has(s.id) && !s.seat) { byPos[c.pos] = s; placed.add(s.id); }
+  });
+  return byPos;
+}
+// 학생 s를 자리 pos로 옮긴다('none'이면 자리에서 뺀다). 그 자리에 있던 학생은 s가 있던 자리로 간다(맞바꾸기).
+async function moveSeat(s, pos) {
+  const assign = seatAssign();
+  const from = Object.keys(assign).find(k => assign[k].id === s.id) || 'none';
+  if (from === pos) return;
+  const other = pos !== 'none' ? assign[pos] : null;
+  const ups = [{ id: s.id, seat: pos }];
+  if (other) ups.push({ id: other.id, seat: from });
+  await guarded(async () => {
+    for (const u of ups) q(await S.sb.from('students').update({ seat: u.seat }).eq('id', u.id));
+    await loadStudents();
+  }, pos === 'none' ? s.name + ' 학생을 자리에서 뺐습니다' : other ? `${s.name} ↔ ${other.name} 자리를 바꿨습니다` : s.name + ' 학생 자리를 옮겼습니다');
+}
+// 자리 칸을 끌어서 다른 자리(data-drop)에 놓을 수 있게 한다. 마우스는 조금 끌면 시작하고,
+// 터치는 화면을 넘기는 것과 헷갈리지 않도록 0.35초 꾹 누른 뒤 끈다. 끌지 않고 누르기만 하면 원래 누르기 동작을 한다.
+let seatDragDone = false;
+function seatDraggable(el, s) {
+  if (S.readOnly) return el;
+  el.dataset.drag = '1'; // 화면 끌기(pan)는 학생 칸에서는 시작하지 않는다
+  let st = null;
+  const pt = e => (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+  const target = (x, y) => { const t = document.elementFromPoint(x, y); return t && t.closest('[data-drop]'); };
+  const begin = () => { st.on = true; el.classList.add('dragging'); st.ghost = h('div', { class: 'seat-drag' }, s.name); document.body.append(st.ghost); place(st.x, st.y); };
+  const place = (x, y) => {
+    st.x = x; st.y = y; if (!st.on) return;
+    st.ghost.style.left = x + 'px'; st.ghost.style.top = y + 'px';
+    const d = target(x, y); if (st.over !== d) { if (st.over) st.over.classList.remove('drop-over'); st.over = d; if (d) d.classList.add('drop-over'); }
+  };
+  const end = drop => {
+    if (!st) return; const cur = st; st = null; clearTimeout(cur.timer);
+    window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
+    window.removeEventListener('touchmove', onMove); window.removeEventListener('touchend', onUp); window.removeEventListener('touchcancel', onCancel);
+    if (!cur.on) return;
+    cur.ghost.remove(); el.classList.remove('dragging'); if (cur.over) cur.over.classList.remove('drop-over');
+    seatDragDone = true; setTimeout(() => { seatDragDone = false; }, 400); // 끌기 끝의 click은 무시한다
+    if (drop && cur.over && cur.over.dataset.drop) moveSeat(s, cur.over.dataset.drop);
+  };
+  const onMove = e => {
+    const p = pt(e);
+    if (!st.on) {
+      const far = Math.hypot(p.clientX - st.x0, p.clientY - st.y0) > 8;
+      if (st.touch) { if (far) end(false); return; } // 꾹 누르기 전에 움직이면 화면 넘기기로 본다
+      if (!far) return; begin();
+    }
+    e.preventDefault(); place(p.clientX, p.clientY);
+  };
+  const onUp = () => end(true);
+  const onCancel = () => end(false);
+  const start = (e, touch) => {
+    if (st || (!touch && e.button !== 0)) return;
+    const p = pt(e);
+    st = { touch, on: false, x0: p.clientX, y0: p.clientY, x: p.clientX, y: p.clientY, over: null };
+    if (touch) {
+      st.timer = setTimeout(() => { if (st && !st.on) { begin(); if (navigator.vibrate) navigator.vibrate(15); } }, 350);
+      window.addEventListener('touchmove', onMove, { passive: false }); window.addEventListener('touchend', onUp); window.addEventListener('touchcancel', onCancel);
+    } else { window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp); }
+  };
+  el.addEventListener('mousedown', e => start(e, false));
+  el.addEventListener('touchstart', e => start(e, true), { passive: true });
+  el.addEventListener('contextmenu', e => { if (st) e.preventDefault(); });
+  el.addEventListener('click', e => { if (seatDragDone) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  return el;
+}
+// 비어 있는 자리 칸: 엑셀 배치도의 학생이 명단에 없으면 그 이름을, 다른 자리로 옮겨 갔으면 빈자리로 보여 준다
+function emptySeat(c, style) {
+  const known = S.students.some(x => x.cls === c.cls && x.no === c.no);
+  return h('div', { class: 'seat ghost', style, 'data-drop': c.pos, title: '학생을 끌어다 놓을 수 있는 자리입니다' },
+    known ? h('b', null, '빈자리') : h('b', null, c.name), h('span', { class: 'sub tnum' }, known ? c.pos : `${c.cls}반 ${c.no}번`), h('span', { class: 'st' }, known ? '' : '명단에 없음'));
+}
+
 // 선진실 좌석 배치도: 자리를 누를 때마다 상태가 바뀐다 (선진실 → 결석 → 교실출석 → 선진실, 학원 가는 칸은 학원부터).
 function seatMap(app, list, saved, set, label) {
   const k = ui.sjPeriod, plabel = PK(k).label;
-  const byKey = {}; list.forEach(s => { byKey[s.cls + '-' + s.no] = s; });
+  const assign = seatAssign(), inList = new Set(list.map(s => s.id));
   const used = new Set();
-  const seatBtn = (s, style) => {
+  const seatBtn = (s, style, pos) => {
     used.add(s.id);
     const rec = ui.draft[s.id] ? ui.draft[s.id][k] : null;
     const auto = autoStatus(s, ui.date, k);
@@ -800,26 +959,28 @@ function seatMap(app, list, saved, set, label) {
     const pres = isWeekend(ui.date) ? PRESENT : ['출석']; // 토·일은 교실출석 다음에 송학·클라
     // 일정이 있는 칸은 그 종류부터 시작한다
     const opts = onLeave ? ['외박', '선진실', ...pres]
+      : auto === '통학' ? ['통학', '선진실', ...pres]
       : kind ? [...new Set([kind, '학원', '기타', '스카', '선진실', '결석', ...pres])] : ['선진실', '결석', ...pres, '학원', '기타', '스카'];
     const next = () => { const i = opts.indexOf(cur); const v = opts[(i + 1) % opts.length]; set(s, k, v === auto ? null : v); };
-    return h('button', { class: 'seat s-' + (cur === '학원' && kind !== '학원' ? '학원x' : cur || 'none'), style, disabled: S.readOnly, onclick: next,
+    return seatDraggable(h('button', { class: 'seat s-' + (cur === '학원' && kind !== '학원' ? '학원x' : cur || 'none'), style, disabled: S.readOnly, onclick: next, 'data-drop': pos,
       'aria-label': `${s.cls}반 ${s.no}번 ${s.name} ${plabel} ${label(cur || '미체크')}` },
-      h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, label(cur || '미체크')));
+      h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, label(cur || '미체크'))), s);
   };
   const rowsCss = Array.from({ length: SEAT_ROWS }, (_, i) => SEAT_AISLE_ROWS.includes(i) ? '10px' : 'minmax(58px, auto)').join(' ');
   const grid = h('div', { class: 'seatmap', style: `grid-template-columns:repeat(${SEAT_COLS}, minmax(0, 1fr));grid-template-rows:${rowsCss}` },
     SEAT_MAP.map(c => {
       const style = `grid-column:${c.col} / span ${c.cols};grid-row:${c.row} / span ${c.rows}`;
       if (c.label) return h('div', { class: 'seat-door', style }, c.label);
-      const s = byKey[c.cls + '-' + c.no];
-      if (s) return seatBtn(s, style);
-      return h('div', { class: 'seat ghost', style, title: '선진실 명단에 없는 자리입니다' }, h('b', null, c.name), h('span', { class: 'sub tnum' }, `${c.cls}반 ${c.no}번`), h('span', { class: 'st' }, '명단에 없음'));
+      const s = assign[c.pos];
+      if (s && inList.has(s.id)) return seatBtn(s, style, c.pos);
+      if (s) return h('div', { class: 'seat ghost', style, 'data-drop': c.pos, title: '선진실 학생이 아닙니다' }, h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, '선진실 아님'));
+      return emptySeat(c, style);
     }));
   app.append(h('div', { class: 'seatbox' }, grid));
-  app.append(h('p', { class: 'muted', style: 'font-size:13px;margin:0' }, `${plabel} 체크 중 · 자리를 누를 때마다 선진실 → 결석 → 교실출석 → 학원으로 바뀝니다. 학원 일정이 있는 칸은 학원부터 시작하고, 일정에 없는 학원은 붉은색입니다. 외박은 바꿀 수 없습니다.`));
+  app.append(h('p', { class: 'muted', style: 'font-size:13px;margin:0' }, `${plabel} 체크 중 · 자리를 누를 때마다 선진실 → 결석 → 교실출석 → 학원으로 바뀝니다. 학원 일정이 있는 칸은 학원부터 시작하고, 일정에 없는 학원은 붉은색입니다. 외박 학생은 외박 → 선진실 → 교실출석으로 바뀝니다. 이름을 끌어 다른 자리에 놓으면 자리를 옮깁니다(터치는 꾹 누른 뒤 끌기).`));
   const rest = list.filter(s => !used.has(s.id));
   if (rest.length) app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '배치도에 자리가 없는 선진실 학생', h('span', { class: 'tnum' }, rest.length + '명')),
-    h('div', { class: 'seatmap', style: 'grid-template-columns:repeat(auto-fill, minmax(110px, 1fr));min-width:0' }, rest.map(s => seatBtn(s, '')))));
+    h('div', { class: 'seatmap seat-rest', 'data-drop': 'none', style: 'grid-template-columns:repeat(auto-fill, minmax(110px, 1fr));min-width:0' }, rest.map(s => seatBtn(s, '', 'none')))));
 }
 
 // ----- 날짜별 메모 -----
@@ -852,7 +1013,7 @@ function memoFloat(app, date, cls) {
       h('button', { class: 'btn', style: 'padding:4px 10px;font-size:13px', 'aria-expanded': 'true', onclick: () => fold(false) }, '접기')),
     list.length ? h('div', { class: 'list', style: 'gap:6px' }, list.map(m => memoItem(date, m))) : h('p', { class: 'muted', style: 'margin:0;font-size:13px' }, '이 날짜에 ' + where + ' 메모가 없습니다.'),
     h('div', { class: 'field' }, h('label', { for: 'memo-text' }, '새 메모 · 결석자 확인 화면에서도 보입니다'),
-      h('textarea', { id: 'memo-text', rows: 3, placeholder: '예) 김민준 야자2 조퇴 (보건실)', value: ui.memoText, disabled: S.readOnly,
+      h('textarea', { id: 'memo-text', rows: 2, placeholder: '예) 김민준 야자2 조퇴 (보건실)', value: ui.memoText, disabled: S.readOnly,
         oninput: e => { ui.memoText = e.target.value; }, onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) add(); } })),
     h('div', { style: 'display:flex;gap:8px;justify-content:flex-end' },
       h('button', { class: 'btn primary', disabled: S.readOnly, onclick: add }, '메모 저장'))));
@@ -901,8 +1062,8 @@ function vCheck(app, bar) {
   const title = sj ? '선진실' : ui.cls + '반';
   if (!S.students.length) return noStudents(app);
   if (!list.length) {
-    app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, sj ? '선진실 학생이 없습니다. 자습일지 수정하기 → 학생 명단에서 선진실을 표시하세요.' : `${ui.cls}반에 등록된 학생이 없습니다.`,
-      h('button', { class: 'btn', onclick: () => { ui.editTab = 'students'; ui.stuCls = sj ? 1 : ui.cls; go('edit'); } }, sj ? '학생 명단 열기' : '명단 등록하기')))); return;
+    app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, sj ? '선진실 학생이 없습니다. 학생 명단 수정하기(7번)에서 선진실 학생을 넣으세요.' : `${ui.cls}반에 등록된 학생이 없습니다.`,
+      h('button', { class: 'btn', onclick: () => { ui.stuCls = sj ? SJ : ui.cls; go('roster'); } }, sj ? '선진실 명단 수정하기' : '명단 등록하기')))); return;
   }
 
   const PERIODS = periodsOf(ui.date);
@@ -930,6 +1091,7 @@ function vCheck(app, bar) {
     // 학원 일정이 없는 학생도 학원을 고를 수 있다(붉은색으로 표시, 결석자 확인의 "일정 외 학원"에 나온다).
     // 외박 학생은 외박이 기본이고, 돌아와 자습하면 출석(선진실 학생은 선진실도)을 고른다
     const opts = onLeave ? (s.sunjin ? ['외박', '선진실', '출석'] : ['외박', '출석'])
+      : auto === '통학' ? ['통학', '출석'] // 통학 학생: 통학이 기본, 남아서 자습하면 출석 (결석 버튼은 없다)
       : s.sunjin ? (sched ? ['학원', '선진실', '출석', '결석'] : ['선진실', '출석', '결석', '학원'])
       : sched ? (!rec || AWAY.includes(rec) || PRESENT.includes(rec) ? ['학원', '출석'] : ['출석', '결석'])
       : ['출석', '결석', '학원'];
@@ -954,10 +1116,10 @@ function vCheck(app, bar) {
     })), lv && lv.memo ? h('div', { class: 'muted', style: 'font-size:12px' }, lv.memo) : null);
   };
   // counts
-  const cnt = { 출석: 0, 송학: 0, 클라: 0, 결석: 0, 학원: 0, 기타: 0, 스카: 0, 선진실: 0, 외박: 0, 미체크: 0 };
+  const cnt = { 출석: 0, 송학: 0, 클라: 0, 결석: 0, 학원: 0, 기타: 0, 스카: 0, 선진실: 0, 통학: 0, 외박: 0, 미체크: 0 };
   list.forEach(s => PERIODS.forEach(p => { const rec = ui.draft[s.id] && ui.draft[s.id][p.k]; const st = rec || autoStatus(s, ui.date, p.k); cnt[st || '미체크']++; }));
   if (!sj && !cnt.선진실) delete cnt.선진실;
-  ['송학', '클라', '기타', '스카'].forEach(k => { if (!cnt[k]) delete cnt[k]; });
+  ['송학', '클라', '기타', '스카', '통학'].forEach(k => { if (!cnt[k]) delete cnt[k]; });
   const hint = sj ? '반마다 선진실로 표시된 학생을 모았습니다. 저장하면 각 학생의 원래 반 기록에 들어갑니다.'
     : '학원·외박·선진실은 일정대로 자동 표시됩니다. 빈 칸만 체크하세요. 학원 학생이 자습에 오면 출석을 누르세요. 일정에 없는 학원은 붉은색으로 표시됩니다.';
   app.append(h('div', { class: 'row', style: 'justify-content:space-between;align-items:center' },
@@ -968,11 +1130,19 @@ function vCheck(app, bar) {
   app.append(h('div', { class: 'counts' }, Object.entries(cnt).map(([k, n]) => h('span', { class: 'pill tnum ' + (k === '미체크' ? 's-none' : 's-' + k) }, `${label(k)} ${n}`))));
   if (sj) app.append(h('div', { class: 'row', style: 'gap:12px;align-items:center' },
     h('div', { class: 'chips', role: 'group', 'aria-label': '보기' }, [['seat', '배치도'], ['list', '명단']].map(([k, l]) => h('button', { class: 'chip sm', 'aria-pressed': String(ui.sjView === k), onclick: () => { ui.sjView = k; render(); } }, l))),
-    ui.sjView === 'seat' ? h('div', { class: 'chips', role: 'group', 'aria-label': '교시' }, PERIODS.map(p => h('button', { class: 'chip sm', 'aria-pressed': String(ui.sjPeriod === p.k), onclick: () => { ui.sjPeriod = p.k; render(); } }, p.label))) : null));
+    ui.sjView === 'seat' ? h('div', { class: 'chips', role: 'group', 'aria-label': '교시' }, PERIODS.map(p => h('button', { class: 'chip sm', 'aria-pressed': String(ui.sjPeriod === p.k), onclick: () => { ui.sjPeriod = p.k; render(); } }, p.label))) : null,
+    h('button', { class: 'btn', style: 'margin-left:auto;padding:4px 10px;font-size:13px', onclick: () => { ui.stuCls = SJ; go('roster'); } }, '선진실 명단 수정')));
   if (sj && ui.sjView === 'seat') seatMap(app, list, saved, set, label);
-  else app.append(h('div', { class: 'tablebox' }, h('table', null,
-    h('thead', null, h('tr', null, sj ? h('th', null, '반') : null, h('th', null, '번호'), h('th', null, '이름'), PERIODS.map(p => h('th', null, p.label)))),
-    h('tbody', null, list.map(s => h('tr', null, sj ? h('td', { class: 'no tnum' }, s.cls) : null, h('td', { class: 'no tnum' }, s.no), h('td', { class: 'name' }, s.name), PERIODS.map(p => cell(s, p))))))));
+  else {
+    // 틀 고정: 반(선진실만)·번호·이름 칸은 왼쪽에, 교시 머리줄은 위에 붙어 있다
+    const fz = (i, last) => 'fz c' + i + (last ? ' last' : '');
+    const nameLeft = sj ? 80 : 40; // 앞 칸(40px씩) 너비만큼 이름 칸을 띄운다
+    app.append(h('div', { class: 'tablebox freeze' }, h('table', null,
+      h('thead', null, h('tr', null, sj ? h('th', { class: fz(0) }, '반') : null, h('th', { class: fz(sj ? 1 : 0) }, '번호'),
+        h('th', { class: 'fz last', style: `left:${nameLeft}px` }, '이름'), PERIODS.map(p => h('th', null, p.label)))),
+      h('tbody', null, list.map(s => h('tr', null, sj ? h('td', { class: 'no tnum ' + fz(0) }, s.cls) : null, h('td', { class: 'no tnum ' + fz(sj ? 1 : 0) }, s.no),
+        h('td', { class: 'name fz last', style: `left:${nameLeft}px` }, s.name), PERIODS.map(p => cell(s, p))))))));
+  }
 
   // 마지막 저장: 선진실은 학생들이 속한 반 기록 중 가장 최근 것
   const byDate = S.recs[ui.date] || {};
@@ -1170,10 +1340,11 @@ function vStats(app) {
 
 // ----- edit -----
 function vEdit(app, bar) {
-  const tabs = [['day', '날짜·교시별 수정'], ['academy', '학원 일정'], ['students', '학생 명단']];
+  const tabs = [['day', '날짜·교시별 수정'], ['academy', '학원 일정']]; // 학생 명단은 7번 화면(roster)에서 고친다
+  if (!tabs.some(([k]) => k === ui.editTab)) ui.editTab = 'day';
   app.append(h('div', { class: 'tabs', role: 'tablist' }, tabs.map(([k, l]) => h('button', { class: 'tab', role: 'tab', 'aria-selected': String(ui.editTab === k), onclick: () => { ui.editTab = k; ui.armed = ''; render(); } }, l))));
   if (!S.ready) { app.append(h('p', { class: 'muted' }, '불러오는 중…')); return; }
-  ({ day: eDay, academy: eAcademy, students: eStudents })[ui.editTab](app, bar);
+  ({ day: eDay, academy: eAcademy })[ui.editTab](app, bar);
 }
 
 function eDay(app, bar) {
@@ -1204,7 +1375,8 @@ function eDay(app, bar) {
         h('td', null, h('select', { id: 'ed-' + s.id, 'aria-label': s.name + ' 상태', disabled: S.readOnly, onchange: e => { const nv = e.target.value; ui.editDraft[s.id] = nv; ui.editDirty = true;
           if (nv === '기타') memoPrefill(s, false); else { if (!otherGita(s)) memoUnfill(s, false); render(); } } },
           h('option', { value: '' }, '자동' + (auto ? ` (${auto})` : ' (미체크)')),
-          STATUSES.map(st => { const o = h('option', { value: st }, st); if (v === st) o.selected = true; return o; }))));
+          STATUSES.filter(st => !(s.tonghak && st === '결석' && v !== '결석')).map(st => { // 통학 학생은 결석을 고를 수 없다 (이미 저장된 결석은 보이게 둔다)
+           const o = h('option', { value: st }, st); if (v === st) o.selected = true; return o; }))));
     })))));
   bar.append(h('div', { class: 'savebar' }, h('div', { class: 'in' },
     h('span', { class: 'muted', style: 'font-size:13px' }, ui.editDirty ? '저장하지 않은 변경이 있습니다' : '변경 사항 없음'),
@@ -1253,14 +1425,8 @@ function eAcademy(app) {
   app.append(h('p', { class: 'muted', style: 'font-size:13px;margin:0' }, '학 = 학원, 스 = 스카, 송 = 송학, 클 = 클라 · 1 = 야자1, 2 = 야자2 · 토요일 전1·전2 = 오전1·2교시 · 일요일 후1·후2 = 오후1·2교시'));
 }
 
-// withCls: 관리자 모드의 학생 명단 수정하기에서는 반도 바꿀 수 있다
-function eStudents(app, withCls) {
-  app.append(h('div', { class: 'panel' }, classChips(ui.stuCls, c => { ui.stuCls = c; ui.armed = ''; render(); })));
-  const list = classStudents(ui.stuCls);
-  const panel = h('div', { class: 'panel' }, h('div', { class: 'group-h' }, `${ui.stuCls}반 명단`, h('span', { class: 'muted tnum', style: 'font-weight:400' }, list.length + '명')));
-  if (withCls && list.length) panel.append(h('p', { class: 'muted', style: 'margin:0;font-size:13px' }, '반·번호·이름을 고치고 칸을 벗어나면 바로 저장됩니다. 반을 옮겨도 예전 출결 기록은 그대로 남습니다.'));
-  if (!list.length) panel.append(h('p', { class: 'muted', style: 'margin:0' }, '아래 칸에 학생을 입력해 추가하세요.'));
-  else panel.append(h('div', { class: 'list' }, list.map(s => {
+// 학생 한 줄: (반,) 번호, 이름은 고치고 칸을 벗어나면 바로 저장. 선진실 켜고 끄기, 두 번 눌러 삭제.
+function stuRow(s, withCls) {
     const cl = withCls ? h('select', { id: 'cl-' + s.id, 'aria-label': '반', disabled: S.readOnly }, CLASSES.map(c => h('option', { value: c, selected: c === s.cls }, c + '반'))) : null;
     const no = h('input', { type: 'number', id: 'no-' + s.id, value: s.no, min: 1, 'aria-label': '번호', disabled: S.readOnly });
     const nm = h('input', { type: 'text', id: 'nm-' + s.id, value: s.name, 'aria-label': '이름', disabled: S.readOnly });
@@ -1273,13 +1439,72 @@ function eStudents(app, withCls) {
     };
     no.addEventListener('change', save); nm.addEventListener('change', save); if (cl) cl.addEventListener('change', save);
     const armed = ui.armed === s.id;
+    // 선진실과 통학은 함께 켤 수 없다. 하나를 켜면 다른 하나는 꺼진다.
     const sjBtn = h('button', { class: 'chip sm sj', 'aria-pressed': String(s.sunjin), disabled: S.readOnly, title: '선진실 학생이면 켜세요',
-      onclick: () => guarded(() => API.updateStudent(s.id, { sunjin: !s.sunjin }), s.name + (s.sunjin ? ' 학생을 선진실에서 뺐습니다' : ' 학생을 선진실로 표시했습니다')) }, '선진실');
-    return h('div', { class: 'item stu-row' }, cl, no, nm, sjBtn, h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
+      onclick: () => guarded(() => API.updateStudent(s.id, s.sunjin ? { sunjin: false } : { sunjin: true, tonghak: false }), s.name + (s.sunjin ? ' 학생을 선진실에서 뺐습니다' : ' 학생을 선진실로 표시했습니다')) }, '선진실');
+    const thBtn = h('button', { class: 'chip sm th', 'aria-pressed': String(s.tonghak), disabled: S.readOnly, title: '통학 학생이면 켜세요. 모든 칸이 통학으로 표시됩니다',
+      onclick: () => guarded(() => API.updateStudent(s.id, s.tonghak ? { tonghak: false } : { tonghak: true, sunjin: false }), s.name + (s.tonghak ? ' 학생을 통학에서 뺐습니다' : ' 학생을 통학으로 표시했습니다')) }, '통학');
+    return h('div', { class: 'item stu-row' }, cl, no, nm, sjBtn, thBtn, h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
       if (!armed) { ui.armed = s.id; render(); return; }
       ui.armed = ''; guarded(() => API.deleteStudent(s.id), s.name + ' 학생을 삭제했습니다');
     } }, armed ? '정말 삭제' : '삭제'));
-  })));
+}
+
+// ----- 7. 학생 명단 수정하기 -----
+// 반을 고르면 그 반 명단(반·번호·이름 수정, 추가·삭제, 선진실 지정), 선진실을 고르면 배치도에서 선진실 학생을 넣고 뺀다.
+function vRoster(app) {
+  if (!S.ready) { app.append(h('p', { class: 'muted' }, '불러오는 중…')); return; }
+  if (ui.stuCls === SJ) return sjRoster(app);
+  eStudents(app);
+}
+function sjRoster(app) {
+  app.append(h('div', { class: 'panel' }, classChips(ui.stuCls, c => { ui.stuCls = c; ui.armed = ''; render(); }, false, true),
+    h('div', { class: 'muted', style: 'font-size:13px' }, '자리를 누르면 그 학생을 선진실 명단에 넣거나 뺍니다. 이름을 끌어 다른 자리에 놓으면 자리를 옮기고, 그 자리에 있던 학생과 맞바꿉니다(터치는 꾹 누른 뒤 끌기). 모두 바로 저장됩니다.')));
+  const assign = seatAssign();
+  const used = new Set();
+  const toggle = s => guarded(() => API.updateStudent(s.id, s.sunjin ? { sunjin: false } : { sunjin: true, tonghak: false }), s.name + (s.sunjin ? ' 학생을 선진실에서 뺐습니다' : ' 학생을 선진실에 넣었습니다'));
+  const rowsCss = Array.from({ length: SEAT_ROWS }, (_, i) => SEAT_AISLE_ROWS.includes(i) ? '10px' : 'minmax(58px, auto)').join(' ');
+  const grid = h('div', { class: 'seatmap', style: `grid-template-columns:repeat(${SEAT_COLS}, minmax(0, 1fr));grid-template-rows:${rowsCss}` },
+    SEAT_MAP.map(c => {
+      const style = `grid-column:${c.col} / span ${c.cols};grid-row:${c.row} / span ${c.rows}`;
+      if (c.label) return h('div', { class: 'seat-door', style }, c.label);
+      const s = assign[c.pos];
+      if (!s) return emptySeat(c, style);
+      used.add(s.id);
+      return seatDraggable(h('button', { class: 'seat ' + (s.sunjin ? 's-선진실' : 'ghost off'), style, disabled: S.readOnly, 'aria-pressed': String(s.sunjin), onclick: () => toggle(s), 'data-drop': c.pos,
+        'aria-label': `${s.cls}반 ${s.no}번 ${s.name} ${s.sunjin ? '선진실 학생 (누르면 뺌)' : '선진실 아님 (누르면 넣음)'}` },
+        h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, s.sunjin ? '선진실' : '빠짐')), s);
+    }));
+  app.append(h('div', { class: 'seatbox' }, grid));
+  // 선진실 학생 명단: 여기서도 반·번호·이름을 고칠 수 있다
+  const list = S.students.filter(s => s.sunjin).sort(byNo);
+  const rest = list.filter(s => !used.has(s.id));
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '선진실 학생', h('span', { class: 'muted tnum', style: 'font-weight:400' }, list.length + '명')),
+    list.length ? h('div', { class: 'list' }, list.map(s => stuRow(s, true))) : h('p', { class: 'muted', style: 'margin:0' }, '선진실 학생이 없습니다. 위 배치도에서 자리를 누르거나, 반 명단에서 선진실을 켜세요.')));
+  // 자리가 없는 선진실 학생: 오른쪽 아래에 떠 있다. 끌어서 빈자리에 놓고, 배치도의 학생을 여기로 끌어 놓으면 자리에서 뺀다.
+  const fold = open => { ui.restOpen = open; render(); };
+  if (ui.restOpen === false) {
+    app.append(h('div', { class: 'panel rest-pop folded', 'data-drop': 'none' },
+      h('button', { class: 'btn', style: 'padding:4px 10px;font-size:13px', 'aria-expanded': 'false', onclick: () => fold(true) }, `자리 없는 학생 ${rest.length}명 펼치기`)));
+    return;
+  }
+  app.append(h('div', { class: 'panel rest-pop', role: 'region', 'aria-label': '자리 없는 선진실 학생', 'data-drop': 'none' },
+    h('div', { class: 'group-h', style: 'font-size:13px' }, '자리 없는 학생', h('span', { class: 'muted tnum', style: 'font-weight:400;flex:1' }, rest.length + '명'),
+      h('button', { class: 'btn', style: 'padding:2px 8px;font-size:12px', 'aria-expanded': 'true', onclick: () => fold(false) }, '접기')),
+    h('div', { class: 'seat-rest', 'data-drop': 'none' },
+      rest.length ? rest.map(s => seatDraggable(h('div', { class: 'seat s-선진실', 'data-drop': 'none', title: `${s.cls}반 ${s.no}번 ${s.name}` }, h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}-${s.no}`)), s))
+        : h('span', { class: 'muted', style: 'font-size:12px;grid-column:1 / -1' }, '자리의 학생을 여기로 끌면 자리에서 뺍니다')),
+    h('div', { class: 'muted', style: 'font-size:12px' }, '끌어서 빈자리에 놓으세요')));
+}
+
+// 7번 화면의 반 명단: 반·번호·이름 수정, 선진실 지정, 삭제, 추가
+function eStudents(app) {
+  app.append(h('div', { class: 'panel' }, classChips(ui.stuCls, c => { ui.stuCls = c; ui.armed = ''; render(); }, false, true)));
+  const list = classStudents(ui.stuCls);
+  const panel = h('div', { class: 'panel' }, h('div', { class: 'group-h' }, `${ui.stuCls}반 명단`, h('span', { class: 'muted tnum', style: 'font-weight:400' }, list.length + '명')));
+  if (list.length) panel.append(h('p', { class: 'muted', style: 'margin:0;font-size:13px' }, '반·번호·이름을 고치고 칸을 벗어나면 바로 저장됩니다. 반을 옮겨도 예전 출결 기록은 그대로 남습니다.'));
+  if (!list.length) panel.append(h('p', { class: 'muted', style: 'margin:0' }, '아래 칸에 학생을 입력해 추가하세요.'));
+  else panel.append(h('div', { class: 'list' }, list.map(s => stuRow(s, true))));
   app.append(panel);
   const ta = h('textarea', { id: 'bulk', placeholder: '1 김민준\n2 이서연\n3 박지후', value: ui.bulk, oninput: e => ui.bulk = e.target.value, disabled: S.readOnly });
   app.append(h('div', { class: 'panel' }, h('div', { class: 'field' }, h('label', { for: 'bulk' }, `${ui.stuCls}반 학생 추가 · 한 줄에 "번호 이름" (엑셀에서 두 열을 복사해 붙여넣어도 됩니다)`), ta),
