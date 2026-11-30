@@ -91,6 +91,22 @@ begin
   return true;
 end $$;
 
+-- 선생님이 맡은 반 (결석자 확인을 열면 이 반이 먼저 나온다). 비어 있으면 전체.
+alter table public.members add column if not exists cls int;
+alter table public.members drop constraint if exists members_cls_check;
+alter table public.members add  constraint members_cls_check check (cls between 1 and 9);
+
+-- 선생님이 자기 반을 스스로 정한다 (members는 관리자만 쓸 수 있으므로 이 함수로만 자기 줄의 반을 바꾼다)
+create or replace function public.set_my_class(p_cls int) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_cls is not null and (p_cls < 1 or p_cls > 9) then return false; end if;
+  update members set cls = p_cls where user_id = auth.jwt() ->> 'sub';
+  return found;
+end $$;
+revoke all on function public.set_my_class(int) from public, anon;
+grant execute on function public.set_my_class(int) to authenticated;
+
 revoke all on function public.claim_first_admin(text, text) from public, anon;
 grant execute on function public.claim_first_admin(text, text) to authenticated;
 grant execute on function public.has_admin() to authenticated;

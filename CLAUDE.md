@@ -57,7 +57,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 | 표 | 기본 키 | 열 |
 |---|---|---|
-| `members` | `user_id`(Clerk id) | `name`, `email`, `role`(`teacher`/`admin`), `approved_at`, `approved_by` |
+| `members` | `user_id`(Clerk id) | `name`, `email`, `role`(`teacher`/`admin`), `approved_at`, `approved_by`, `cls`(맡은 반, 비면 없음) |
 | `requests` | `user_id` | `name`, `email`, `requested_at` |
 | `students` | `id`(uuid) | `cls`, `no`, `name`, `sunjin`(선진실 학생 여부), `tonghak`(통학 학생 여부, 선진실과 함께 켜지 않음), `seat`(선진실 자리 이름 예: `B3`, `none`이면 자리 없음, 비면 `SEAT_MAP`의 반·번호 자리), `academy` jsonb `{slots:{"요일(0=일)":["p1","p2"]}, kinds?:{"요일":{"p1":"스카"}}}` (`slots`에 있는 칸이 일정이고, `kinds`에 적힌 칸만 스카·송학·클라, 없으면 학원) (예전 `{days, periods}` 형식은 `normAcademy`가 읽을 때 바꿈) |
 | `leaves` | `id`(uuid) | `sid`→students(삭제 시 같이 삭제), `from_date`, `to_date`(포함), `memo`, `created_by` |
@@ -71,7 +71,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `notice`는 회원이 읽고 관리자만 쓴다. 첫 화면(`vHome`) 제목 칸 바로 아래에 2줄까지 보이고, 관리자 모드(`vAdmin`)에서 입력·내리기를 한다.
 
-RLS 요약: 데이터 표 3개는 `is_member()`만 읽기·쓰기. `members`는 본인 또는 회원이 읽고 관리자만 쓴다. 관리자는 한 명뿐이다(`members_one_admin` 고유 색인). 앱에서는 관리자를 내리거나 지울 수 없다(`keep_admin` 트리거). 관리자를 바꿀 때는 Supabase Table Editor에서 직접 고친다. `requests`는 본인이 넣고(회원이 아닐 때만) 본인·관리자가 읽고 지운다.
+RLS 요약: 데이터 표 3개는 `is_member()`만 읽기·쓰기. `members`는 본인 또는 회원이 읽고 관리자만 쓴다. 관리자는 한 명뿐이다(`members_one_admin` 고유 색인). 앱에서는 관리자를 내리거나 지울 수 없다(`keep_admin` 트리거). 관리자를 바꿀 때는 Supabase Table Editor에서 직접 고친다. `members.cls`는 관리자가 관리자 모드에서 정하거나, 본인이 첫 화면에서 `set_my_class` RPC로 정한다. 결석자 확인은 열 때마다 이 반(`myCls()`)을 고른 채로 시작하고, 전체에서는 이 반 학생이 먼저 나온다. `requests`는 본인이 넣고(회원이 아닐 때만) 본인·관리자가 읽고 지운다.
 
 - 상태 값은 한국어 문자열 `출석`, `송학`, `클라`, `결석`, `학원`, `기타`, `스카`, `선진실`, `통학`, `외박`이다. 체크 화면의 학원 버튼은 다시 누를 때마다 `AWAY`(학원 → 기타 → 스카) 순으로 바뀐다. 토·일요일에만 출석 버튼이 `PRESENT`(출석 → 송학 → 클라) 순으로 바뀐다(`isWeekend`). 송학·클라·기타·스카는 저장 값으로만 있고 자동 상태에는 없다. 교시 키는 `ALL_PERIODS`에서 화면 이름과 연결된다: 평일 `p1`/`p2`(야자1·2), 토요일은 `a1`/`a2`(오전1·2)가, 일요일은 `n1`/`n2`(오후1·2)가 앞에 더 있다. 그날의 교시는 `periodsOf(날짜)`로 구한다.
 - 화면에서 쓰는 외박 필드 이름은 `from`/`to`이고, DB 열 이름은 `from_date`/`to_date`다. 변환은 `loadLeaves`와 `API.addLeaves`(여러 명을 한 번에 넣음)가 한다.
