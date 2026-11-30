@@ -124,6 +124,7 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .pill.s-학원x { background: var(--bad); color: var(--surface); }
 .seg button.on-학원 { background: var(--aca-bg); color: var(--aca); }
 .seg button.on-선진실 { background: var(--sj-bg); color: var(--sj); }
+.seg button.on-외박 { background: var(--out-bg); color: var(--out); }
 .seg button.on-스카 { background: var(--ska-bg); color: var(--ska); }
 .seg button.on-송학, .seg button.on-클라 { background: var(--ok-bg); color: var(--ok); }
 .seg button.on-기타 { background: var(--etc-bg); color: var(--etc); }
@@ -587,7 +588,28 @@ window.addEventListener('hashchange', fromHash);
 
 // ---------- render ----------
 const TITLES = { check: '자습현황 체크하기', absent: '결석자 확인', edit: '자습일지 수정하기', leave: '외박 설정하기', stats: '결석 통계', print: '자습일지 출력', admin: '관리자 모드' };
+// 화면을 처음부터 다시 그리면 페이지와 가로로 넘기는 칸(표·배치도)의 스크롤이 맨 왼쪽 위로 돌아간다.
+// 같은 화면을 다시 그릴 때는 그리기 전 위치를 기억해 두었다가 되돌린다. (다른 화면으로 옮길 때는 fromHash가 맨 위로 올린다)
+const SCROLL_BOXES = '.tablebox, .seatbox, .memo-pop, .pbox';
+let lastDrawn = '';
 function render() {
+  const app = document.getElementById('app');
+  const here = ui.view + '|' + ui.editTab + '|' + S.gate;
+  const same = here === lastDrawn;
+  const sx = window.scrollX, sy = window.scrollY;
+  const boxes = same ? [...app.querySelectorAll(SCROLL_BOXES)].map(el => ({ cls: el.className, l: el.scrollLeft, t: el.scrollTop })) : [];
+  draw();
+  lastDrawn = here;
+  if (!same) return;
+  // 같은 종류의 칸끼리 순서대로 맞춰 되돌린다
+  const left = boxes.slice();
+  app.querySelectorAll(SCROLL_BOXES).forEach(el => {
+    const i = left.findIndex(b => b.cls === el.className); if (i < 0) return;
+    const b = left.splice(i, 1)[0]; el.scrollLeft = b.l; el.scrollTop = b.t;
+  });
+  if (window.scrollX !== sx || window.scrollY !== sy) window.scrollTo(sx, sy);
+}
+function draw() {
   const app = document.getElementById('app'); const bar = document.getElementById('bar');
   app.replaceChildren(); bar.replaceChildren();
   if (S.setupError) { gateCover(app); app.append(h('div', { class: 'notice' }, S.setupError)); return; }
@@ -773,13 +795,14 @@ function seatMap(app, list, saved, set, label) {
     const rec = ui.draft[s.id] ? ui.draft[s.id][k] : null;
     const auto = autoStatus(s, ui.date, k);
     const cur = rec || auto;
-    const lockedOut = auto === '외박' || rec === '외박';
+    const onLeave = auto === '외박' || rec === '외박'; // 외박 학생도 돌아와 자습하면 출석으로 바꿀 수 있다
     const kind = schedOf(s, ui.date, k); // 학원 일정 칸의 종류(학원·스카·송학·클라)
     const pres = isWeekend(ui.date) ? PRESENT : ['출석']; // 토·일은 교실출석 다음에 송학·클라
     // 일정이 있는 칸은 그 종류부터 시작한다
-    const opts = kind ? [...new Set([kind, '학원', '기타', '스카', '선진실', '결석', ...pres])] : ['선진실', '결석', ...pres, '학원', '기타', '스카'];
+    const opts = onLeave ? ['외박', '선진실', ...pres]
+      : kind ? [...new Set([kind, '학원', '기타', '스카', '선진실', '결석', ...pres])] : ['선진실', '결석', ...pres, '학원', '기타', '스카'];
     const next = () => { const i = opts.indexOf(cur); const v = opts[(i + 1) % opts.length]; set(s, k, v === auto ? null : v); };
-    return h('button', { class: 'seat s-' + (cur === '학원' && kind !== '학원' ? '학원x' : cur || 'none'), style, disabled: S.readOnly || lockedOut, onclick: next,
+    return h('button', { class: 'seat s-' + (cur === '학원' && kind !== '학원' ? '학원x' : cur || 'none'), style, disabled: S.readOnly, onclick: next,
       'aria-label': `${s.cls}반 ${s.no}번 ${s.name} ${plabel} ${label(cur || '미체크')}` },
       h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, label(cur || '미체크')));
   };
@@ -900,14 +923,14 @@ function vCheck(app, bar) {
     const auto = autoStatus(s, ui.date, p.k);
     const kind = schedOf(s, ui.date, p.k); // 학원 일정 칸의 종류(학원·스카·송학·클라)
     const sched = !!kind; // 일정이 있는 칸
-    if (auto === '외박' || rec === '외박') {
-      const lv = leaveOn(s.id, ui.date);
-      return h('td', null, pill('외박'), lv && lv.memo ? h('div', { class: 'muted', style: 'font-size:12px' }, lv.memo) : null);
-    }
+    const onLeave = auto === '외박' || rec === '외박';
+    const lv = onLeave && leaveOn(s.id, ui.date);
     // 고를 수 있는 값. 선진실 학생은 선진실이 기본이다.
     // 학원 일정이 있는 칸은 학원이 기본이고, 자습에 오면 출석으로 바꾼다.
     // 학원 일정이 없는 학생도 학원을 고를 수 있다(붉은색으로 표시, 결석자 확인의 "일정 외 학원"에 나온다).
-    const opts = s.sunjin ? (sched ? ['학원', '선진실', '출석', '결석'] : ['선진실', '출석', '결석', '학원'])
+    // 외박 학생은 외박이 기본이고, 돌아와 자습하면 출석(선진실 학생은 선진실도)을 고른다
+    const opts = onLeave ? (s.sunjin ? ['외박', '선진실', '출석'] : ['외박', '출석'])
+      : s.sunjin ? (sched ? ['학원', '선진실', '출석', '결석'] : ['선진실', '출석', '결석', '학원'])
       : sched ? (!rec || AWAY.includes(rec) || PRESENT.includes(rec) ? ['학원', '출석'] : ['출석', '결석'])
       : ['출석', '결석', '학원'];
     const cur = rec || auto;
@@ -928,7 +951,7 @@ function vCheck(app, bar) {
         class: cur === st ? 'on-' + st : '', 'aria-pressed': String(cur === st), disabled: S.readOnly,
         onclick: () => set(s, p.k, cur === st || st === auto ? null : st), // 눌린 것을 다시 누르면 일정대로(자동 상태)로 돌아간다
       }, label(st));
-    })));
+    })), lv && lv.memo ? h('div', { class: 'muted', style: 'font-size:12px' }, lv.memo) : null);
   };
   // counts
   const cnt = { 출석: 0, 송학: 0, 클라: 0, 결석: 0, 학원: 0, 기타: 0, 스카: 0, 선진실: 0, 외박: 0, 미체크: 0 };
