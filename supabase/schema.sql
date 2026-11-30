@@ -140,11 +140,42 @@ create policy students_all on public.students for all to authenticated using (pu
 create policy leaves_all   on public.leaves   for all to authenticated using (public.is_member()) with check (public.is_member());
 create policy records_all  on public.records  for all to authenticated using (public.is_member()) with check (public.is_member());
 
+-- ---------- 공지사항 (한 줄만 둔다: id = 1) ----------
+create table if not exists public.notice (
+  id         int primary key default 1 check (id = 1),
+  body       text not null default '',
+  updated_at timestamptz not null default now(),
+  updated_by text
+);
+alter table public.notice enable row level security;
+grant select, insert, update, delete on public.notice to authenticated;
+revoke all on public.notice from anon;
+drop policy if exists notice_read  on public.notice;
+drop policy if exists notice_write on public.notice;
+create policy notice_read  on public.notice for select to authenticated using (public.is_member());
+create policy notice_write on public.notice for all    to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- ---------- 날짜별 메모 (자습현황 체크에서 쓰고 결석자 확인에서 본다) ----------
+create table if not exists public.memos (
+  id         uuid primary key default gen_random_uuid(),
+  date       date not null,
+  cls        int  check (cls between 1 and 9), -- 쓸 때 보던 반. 선진실 화면이면 비워 둔다
+  body       text not null check (length(btrim(body)) > 0),
+  created_by text,
+  created_at timestamptz not null default now()
+);
+create index if not exists memos_date on public.memos (date);
+alter table public.memos enable row level security;
+grant select, insert, update, delete on public.memos to authenticated;
+revoke all on public.memos from anon;
+drop policy if exists memos_all on public.memos;
+create policy memos_all on public.memos for all to authenticated using (public.is_member()) with check (public.is_member());
+
 -- ---------- 실시간 반영 ----------
 do $$
 declare t text;
 begin
-  foreach t in array array['members', 'requests', 'students', 'leaves', 'records'] loop
+  foreach t in array array['members', 'requests', 'students', 'leaves', 'records', 'notice', 'memos'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;

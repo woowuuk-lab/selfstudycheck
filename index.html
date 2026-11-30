@@ -14,6 +14,7 @@
   --accent: #24527a; --accent-ink: #ffffff; --accent-weak: #e3ecf5;
   --ok: #1d7a4c; --ok-bg: #e2f2e9; --bad: #bf3426; --bad-bg: #fbe6e2;
   --aca: #9a5b00; --aca-bg: #fcefd6; --out: #6345a8; --out-bg: #ede7f9; --sj: #0b6b78; --sj-bg: #dcf0f2;
+  --ska: #2f5fb3; --ska-bg: #e2eafa; --etc: #5a6270; --etc-bg: #e8ebf0;
   --font: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --r: 10px;
 }
@@ -21,12 +22,12 @@
   --bg: #12161d; --surface: #1a2029; --ink: #e6eaf0; --muted: #9aa5b4; --line: #2c3441;
   --accent: #7fb0e0; --accent-ink: #0f1a26; --accent-weak: #1e3146;
   --ok: #62cf96; --ok-bg: #163828; --bad: #f08a7e; --bad-bg: #43201c;
-  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; color-scheme: dark; } }
+  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #12161d; --surface: #1a2029; --ink: #e6eaf0; --muted: #9aa5b4; --line: #2c3441;
   --accent: #7fb0e0; --accent-ink: #0f1a26; --accent-weak: #1e3146;
   --ok: #62cf96; --ok-bg: #163828; --bad: #f08a7e; --bad-bg: #43201c;
-  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; color-scheme: dark; }
+  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; color-scheme: dark; }
 
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -86,6 +87,9 @@ textarea { width: 100%; box-sizing: border-box; min-height: 110px; resize: verti
 .s-학원 { color: var(--aca); background: var(--aca-bg); }
 .s-외박 { color: var(--out); background: var(--out-bg); }
 .s-선진실 { color: var(--sj); background: var(--sj-bg); }
+.s-스카 { color: var(--ska); background: var(--ska-bg); }
+.s-송학, .s-클라 { color: var(--ok); background: var(--ok-bg); }
+.s-기타 { color: var(--etc); background: var(--etc-bg); }
 .s-none { color: var(--muted); background: var(--bg); border: 1px dashed var(--line); }
 
 /* table */
@@ -109,6 +113,8 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .pick .nm { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick .pill { padding: 0 6px; font-size: 11px; }
 .slot-btn[aria-pressed=true] { background: var(--aca-bg); color: var(--aca); border-color: var(--aca); }
+.slot-btn.k-스카 { background: var(--ska-bg); color: var(--ska); border-color: var(--ska); }
+.slot-btn.k-송학, .slot-btn.k-클라 { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; background: var(--surface); padding: 6px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .seg button + button { border-left: 1px solid var(--line); }
@@ -118,6 +124,9 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .pill.s-학원x { background: var(--bad); color: var(--surface); }
 .seg button.on-학원 { background: var(--aca-bg); color: var(--aca); }
 .seg button.on-선진실 { background: var(--sj-bg); color: var(--sj); }
+.seg button.on-스카 { background: var(--ska-bg); color: var(--ska); }
+.seg button.on-송학, .seg button.on-클라 { background: var(--ok-bg); color: var(--ok); }
+.seg button.on-기타 { background: var(--etc-bg); color: var(--etc); }
 /* 선진실 좌석 배치도 */
 .seatbox { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 10px; }
 .seatmap { display: grid; gap: 6px; min-width: 760px; }
@@ -134,6 +143,9 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .seat.s-학원 { background: var(--aca-bg); } .seat.s-학원 .st { color: var(--aca); }
 .seat.s-학원x { background: var(--bad); border-color: var(--bad); color: var(--surface); } .seat.s-학원x .st, .seat.s-학원x .sub { color: var(--surface); }
 .seat.s-외박 { background: var(--out-bg); } .seat.s-외박 .st { color: var(--out); }
+.seat.s-스카 { background: var(--ska-bg); border-color: var(--ska); } .seat.s-스카 .st { color: var(--ska); }
+.seat.s-송학, .seat.s-클라 { background: var(--ok-bg); border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); } .seat.s-송학 .st, .seat.s-클라 .st { color: var(--ok); }
+.seat.s-기타 { background: var(--etc-bg); border-color: var(--etc); } .seat.s-기타 .st { color: var(--etc); }
 .seat.ghost { border-style: dashed; color: var(--muted); background: transparent; cursor: default; }
 /* 자습일지 출력 (스프레드시트 양식) */
 .pbox { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: #fff; padding: 12px; }
@@ -175,6 +187,11 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .empty { text-align: center; padding: 28px 16px; color: var(--muted); display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .notice { border-radius: 8px; padding: 10px 12px; font-size: 14px; background: var(--aca-bg); color: var(--aca); }
 .notice.info { background: var(--accent-weak); color: var(--ink); }
+.board { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--r); padding: 10px 14px; display: flex; gap: 10px; align-items: flex-start; }
+.board .tag { flex: none; font-size: 12px; font-weight: 700; color: var(--accent); padding-top: 2px; white-space: nowrap; }
+.board .body { flex: 1; min-width: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.board .body.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.board .more { flex: none; border: 0; background: none; padding: 2px 0 0; font-size: 12px; color: var(--muted); text-decoration: underline; }
 
 .list { display: flex; flex-direction: column; }
 .item { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -195,6 +212,15 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
   padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .savebar .in { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
+.memo-fab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 7;
+  border: 0; border-radius: 999px; padding: 12px 18px; background: var(--accent); color: var(--accent-ink); font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
+.memo-fab .cnt { margin-left: 6px; background: var(--accent-ink); color: var(--accent); border-radius: 999px; padding: 0 7px; font-size: 12px; }
+.memo-pop { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 8;
+  width: min(360px, calc(100vw - 32px)); box-sizing: border-box; max-height: min(70vh, 520px); overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.memo-pop textarea { min-height: 72px; }
+.memo-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--bg); }
+.memo-item .txt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.memo-item .meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 9;
   background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 14px; }
 @media (prefers-reduced-motion: no-preference) { .toast { animation: up .2s ease-out; } @keyframes up { from { opacity: 0; transform: translate(-50%, 8px); } } }
@@ -234,7 +260,14 @@ const ALL_PERIODS = [
 const PK = k => ALL_PERIODS.find(p => p.k === k);
 const periodsOfDow = w => (w === 6 ? ['a1', 'a2', 'p1', 'p2'] : w === 0 ? ['n1', 'n2', 'p1', 'p2'] : ['p1', 'p2']).map(PK);
 const periodsOf = date => periodsOfDow(new Date(date + 'T00:00:00').getDay());
-const STATUSES = ['출석', '결석', '학원', '선진실', '외박'];
+const STATUSES = ['출석', '송학', '클라', '결석', '학원', '기타', '스카', '선진실', '외박'];
+// 학원 버튼을 다시 누를 때마다 학원 → 기타 → 스카 → 학원 순으로 바뀐다
+const AWAY = ['학원', '기타', '스카'];
+// 토·일요일에만 출석 버튼을 다시 누를 때마다 출석 → 송학 → 클라 → 출석 순으로 바뀐다
+const PRESENT = ['출석', '송학', '클라'];
+const isWeekend = date => [0, 6].includes(dow(date));
+// 학원 일정 칸에 넣을 수 있는 종류. 칸을 누를 때마다 빈칸 → 학원 → 스카 → 송학 → 클라 → 빈칸
+const SCHED_KINDS = ['학원', '스카', '송학', '클라'];
 const SJ = 'SJ';
 // 선진실 좌석 배치도 (「2026학년도 1학기 선진실 좌석배치도.xlsx」의 엑셀 칸 위치 그대로).
 // "칸 학번 이름", 학번 = 학년 1자리 + 반 2자리 + 번호 2자리 (20725 = 2학년 7반 25번). 학생은 반·번호로 찾고, 이름은 명단에 없을 때만 보여 준다.
@@ -271,13 +304,27 @@ const S = {
   me: null, isAdmin: false,
   gate: 'loading', // loading | signedout | pending | ok
   members: {}, requests: [], myReq: null, hasAdmin: true, dataStarted: false,
+  notice: { body: '', updatedAt: 0, updatedBy: null }, // 공지사항 (notice 표의 한 줄)
+  memos: {}, // memos[date] = [{id, cls, body, by, at}] 날짜별 메모. recDates와 같은 날짜만 들고 있다
 };
 const ui = {
   view: 'home', date: today(), absDate: yesterday(), cls: 1, period: 'p1', absCls: 0,
   editTab: 'day', stuCls: 1, acaCls: 1, leaveCls: 1, leaveSel: {}, wkCls: 0, wkOff: 0, wkEdit: '', wkDraft: null, leaveFrom: today(), leaveTo: today(), leaveMemo: '',
   statFrom: monthRange(0)[0], statTo: monthRange(0)[1], statCls: 0, statAll: false, stats: null,
   draft: null, draftKey: '', dirty: false, sjView: 'seat', sjPeriod: 'p1', prFrom: today(), prCls: 0, aiText: '', aiBusy: false, aiRows: null, armed: '', bulk: '', editDraft: null, editKey: '', editDirty: false,
+  noticeOpen: false, noticeDraft: null, // 첫 화면 공지 펼침 여부, 관리자 모드의 공지 입력 중 내용
+  memoTexts: {}, // 입력 중인 메모: memoTexts['날짜_반'] (반별로 따로). ui.memoText로 지금 날짜·반 것을 읽고 쓴다
+  memoOpen: localStorage.getItem('memoFolded') !== '1', // 체크 화면 메모 창: 기본은 펼침, 접으면 이 기기에서 기억한다
 };
+
+// 메모는 날짜·반마다 따로 쓴다. 체크 화면과 날짜·교시별 수정 화면이 같은 ui.date·ui.cls를 쓰므로 그 값으로 고른다.
+const memoKey = (date, cls) => date + '_' + cls;
+Object.defineProperty(ui, 'memoText', {
+  get() { return ui.memoTexts[memoKey(ui.date, ui.cls)] || ''; },
+  set(v) { const k = memoKey(ui.date, ui.cls); if (v) ui.memoTexts[k] = v; else delete ui.memoTexts[k]; },
+});
+// 저장된 메모 중 그 반 것 (선진실 화면은 반 없이 저장한 것)
+const memosOf = (date, cls) => (S.memos[date] || []).filter(m => m.cls === (cls === SJ ? null : cls));
 
 // ---------- utils ----------
 function today() { const d = new Date(); return ymd(d); }
@@ -310,11 +357,25 @@ function leaveOn(sid, date) { return S.leaves.find(l => l.sid === sid && l.from 
 function autoStatus(stu, date, p) {
   if (leaveOn(stu.id, date)) return '외박';
   const a = stu.academy;
-  if (a && a.slots && (a.slots[dow(date)] || []).includes(p)) return '학원';
+  const k = schedKind(a, dow(date), p); if (k) return k;
   if (stu.sunjin) return '선진실';
   return null;
 }
-function recMark(date, cls, sid, p) { const r = S.recs[date] && S.recs[date][cls]; const m = r && r.marks && r.marks[sid]; return (m && m[p]) || null; }
+// 학원 일정에서 그 요일·교시의 종류(학원·스카·송학·클라). 없으면 null
+function schedKind(a, d, p) {
+  if (!a || !a.slots || !(a.slots[d] || []).includes(p)) return null;
+  return (a.kinds && a.kinds[d] && a.kinds[d][p]) || '학원';
+}
+// 외박이 아닐 때 그 칸의 일정 종류 (체크 화면·결석자 확인에서 "일정이 있는 칸"인지 볼 때)
+function schedOf(stu, date, p) { return leaveOn(stu.id, date) ? null : schedKind(stu.academy, dow(date), p); }
+function recMark(date, cls, sid, p) {
+  const day = S.recs[date]; if (!day) return null;
+  const r = day[cls]; const m = r && r.marks && r.marks[sid];
+  if (m && m[p]) return m[p];
+  // 반을 옮긴 학생: 예전 기록은 원래 반 줄에 남아 있으므로 다른 반 줄에서도 찾는다
+  for (const c in day) { if (Number(c) === cls) continue; const o = day[c].marks && day[c].marks[sid]; if (o && o[p]) return o[p]; }
+  return null;
+}
 function effective(stu, date, p) { return recMark(date, stu.cls, stu.id, p) || autoStatus(stu, date, p); }
 function recLoaded(date) { return !!(S.recDates[date] && S.recDates[date].loaded); }
 
@@ -334,13 +395,18 @@ async function loadStudents() {
   if (res.error && /sunjin/.test(res.error.message || '')) res = await S.sb.from('students').select('id, cls, no, name, academy'); // schema.sql을 아직 다시 실행하지 않은 경우
   S.students = q(res).map(v => ({ id: v.id, cls: Number(v.cls) || 0, no: Number(v.no) || 0, name: String(v.name || ''), academy: normAcademy(v.academy), sunjin: !!v.sunjin }));
 }
-// 학원 일정: {slots: {"요일(0=일)": ["p1","p2"]}}. 예전 형식 {days, periods}도 읽어서 바꾼다.
+// 학원 일정: {slots: {"요일(0=일)": ["p1","p2"]}, kinds?: {"요일": {"p1": "스카"}}}. 예전 형식 {days, periods}도 읽어서 바꾼다.
+// slots에 있는 칸이 일정이고, kinds에 적힌 칸만 학원이 아닌 스카·송학·클라다(없으면 학원). 시트 가져오기 SQL과 예전 자료가 그대로 읽히도록 slots 형식은 바꾸지 않는다.
 function normAcademy(a) {
   if (!a) return null;
   const slots = {};
   if (a.slots) Object.entries(a.slots).forEach(([d, ps]) => { if (Array.isArray(ps) && ps.length) slots[d] = ps.slice(); });
   else if (Array.isArray(a.days) && Array.isArray(a.periods) && a.periods.length) a.days.forEach(d => { slots[d] = a.periods.slice(); });
-  return Object.keys(slots).length ? { slots } : null;
+  if (!Object.keys(slots).length) return null;
+  const kinds = {};
+  if (a.kinds) Object.entries(a.kinds).forEach(([d, m]) => Object.entries(m || {}).forEach(([p, k]) => {
+    if (slots[d] && slots[d].includes(p) && SCHED_KINDS.includes(k) && k !== '학원') (kinds[d] = kinds[d] || {})[p] = k; }));
+  return Object.keys(kinds).length ? { slots, kinds } : { slots };
 }
 async function loadLeaves() {
   const rows = q(await S.sb.from('leaves').select('id, sid, from_date, to_date, memo'));
@@ -353,14 +419,26 @@ async function loadRecords(date) {
   S.recs[date] = byCls;
   S.recDates[date] = { loaded: true };
 }
+async function loadMemos(date) {
+  const res = await S.sb.from('memos').select('id, cls, body, created_by, created_at').eq('date', date).order('created_at');
+  if (res.error) { console.error(res.error); return; } // schema.sql을 아직 다시 실행하지 않았으면 메모 없이 넘어간다
+  S.memos[date] = res.data.map(v => ({ id: v.id, cls: v.cls, body: String(v.body || ''), by: v.created_by, at: Date.parse(v.created_at) }));
+}
 // keep: 지금 화면이 함께 쓰는 날짜들(출력 화면의 일주일 등). 이 날짜들은 캐시에서 지우지 않는다.
 function watchDate(date, keep) {
   if (!S.sb || S.gate !== 'ok' || S.recDates[date]) return;
   keep = keep || [date];
   S.recDates[date] = { loaded: false };
   loadRecords(date).catch(() => { S.recDates[date] = { loaded: true }; }).finally(scheduleRender);
+  loadMemos(date).catch(() => {}).finally(scheduleRender);
   const all = Object.keys(S.recDates), max = Math.max(8, keep.length + 1);
-  if (all.length > max) all.filter(d => d !== today() && !keep.includes(d)).slice(0, all.length - max).forEach(d => { delete S.recDates[d]; delete S.recs[d]; });
+  if (all.length > max) all.filter(d => d !== today() && !keep.includes(d)).slice(0, all.length - max).forEach(d => { delete S.recDates[d]; delete S.recs[d]; delete S.memos[d]; });
+}
+async function loadNotice() {
+  const res = await S.sb.from('notice').select('body, updated_at, updated_by').eq('id', 1).maybeSingle();
+  if (res.error) { console.error(res.error); return; } // schema.sql을 아직 다시 실행하지 않았으면 공지 없이 넘어간다
+  const v = res.data;
+  S.notice = { body: String((v && v.body) || ''), updatedAt: v ? Date.parse(v.updated_at) : 0, updatedBy: (v && v.updated_by) || null };
 }
 async function loadMembers() {
   const rows = q(await S.sb.from('members').select('user_id, name, email, role, approved_at, approved_by'));
@@ -410,6 +488,8 @@ function startRealtime() {
       if (t === 'students') later('students', loadStudents);
       else if (t === 'leaves') later('leaves', loadLeaves);
       else if (t === 'records') { statsRev++; later('records', () => Promise.all(Object.keys(S.recDates).map(loadRecords))); }
+      else if (t === 'notice') later('notice', loadNotice);
+      else if (t === 'memos') later('memos', () => Promise.all(Object.keys(S.recDates).map(loadMemos)));
       else if (t === 'members' || t === 'requests') later('gate', refreshGate);
     })
     .subscribe();
@@ -418,7 +498,7 @@ function startRealtime() {
 async function startData() {
   S.dataStarted = true;
   const timer = setTimeout(() => { if (!S.ready) { S.offline = true; render(); } }, 10000);
-  try { await Promise.all([loadStudents(), loadLeaves(), loadRecords(today())]); S.ready = true; S.offline = false; }
+  try { await Promise.all([loadStudents(), loadLeaves(), loadRecords(today()), loadMemos(today()), loadNotice()]); S.ready = true; S.offline = false; }
   catch (e) { console.error(e); S.offline = true; }
   clearTimeout(timer);
 }
@@ -452,7 +532,8 @@ async function boot() {
     const id = user ? user.id : null;
     if (id === lastUser) return;
     lastUser = id;
-    S.dataStarted = false; S.ready = false; S.students = []; S.leaves = []; S.recs = {}; S.recDates = {}; S.members = {}; S.requests = [];
+    S.dataStarted = false; S.ready = false; S.students = []; S.leaves = []; S.recs = {}; S.recDates = {}; S.memos = {}; S.members = {}; S.requests = [];
+    S.notice = { body: '', updatedAt: 0, updatedBy: null }; ui.noticeDraft = null;
     S.gate = 'loading'; render();
     refreshGate();
   });
@@ -477,6 +558,9 @@ const API = {
   addLeaves: ls => S.sb.from('leaves').insert(ls.map(l => ({ sid: l.sid, from_date: l.from, to_date: l.to, memo: l.memo }))).then(q).then(loadLeaves),
   updateLeave: (id, l) => S.sb.from('leaves').update({ from_date: l.from, to_date: l.to, memo: l.memo }).eq('id', id).then(q).then(loadLeaves),
   deleteLeave: id => S.sb.from('leaves').delete().eq('id', id).then(q).then(loadLeaves),
+  addMemo: (date, cls, body) => S.sb.from('memos').insert({ date, cls, body, created_by: S.me.id }).then(q).then(() => loadMemos(date)),
+  deleteMemo: (date, id) => S.sb.from('memos').delete().eq('id', id).then(q).then(() => loadMemos(date)),
+  saveNotice: body => S.sb.from('notice').upsert({ id: 1, body, updated_at: new Date().toISOString(), updated_by: S.me.id }).then(q).then(loadNotice),
 };
 
 // patch: {sid: {p1, p2}} — 날짜·반 한 줄에서 patch에 있는 칸만 바꿔 저장
@@ -570,6 +654,21 @@ async function approve(r) {
   if (ok) refreshGate();
 }
 function vAdmin(app) {
+  // 0. 공지사항: 첫 화면 맨 위에 2줄로 보인다
+  if (ui.noticeDraft == null) ui.noticeDraft = S.notice.body;
+  const changed = ui.noticeDraft.trim() !== S.notice.body;
+  const saveN = body => guarded(async () => { await API.saveNotice(body); ui.noticeDraft = null; }, body ? '공지사항을 저장했습니다' : '공지사항을 내렸습니다');
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '공지사항',
+      S.notice.body && S.notice.updatedAt ? h('span', { class: 'muted tnum', style: 'font-weight:400;font-size:13px' }, new Date(S.notice.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' ' + nameOf(S.notice.updatedBy)) : null),
+    h('div', { class: 'field' }, h('label', { for: 'notice-text' }, '첫 화면 맨 위에 보일 공지 (2줄 정도로 짧게)'),
+      h('textarea', { id: 'notice-text', rows: 3, style: 'min-height:72px', placeholder: '예) 12/3(수) 야자2 없음 — 학년 협의회', value: ui.noticeDraft,
+        oninput: e => { ui.noticeDraft = e.target.value; const b = document.getElementById('notice-save'); if (b) b.disabled = e.target.value.trim() === S.notice.body; } })),
+    h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+      h('button', { id: 'notice-save', class: 'btn primary', disabled: !changed, onclick: () => saveN(ui.noticeDraft.trim()) }, '공지 저장'),
+      S.notice.body ? h('button', { class: 'btn danger' + (ui.armed === 'notice' ? ' armed' : ''), onclick: () => {
+        if (ui.armed !== 'notice') { ui.armed = 'notice'; render(); return; } ui.armed = ''; saveN('');
+      } }, ui.armed === 'notice' ? '정말 내리기' : '공지 내리기') : null)));
+
   // 1. 승인 대기
   const reqs = S.requests.filter(r => !S.members[r.id]);
   app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '승인 대기', h('span', { class: 'muted tnum', style: 'font-weight:400' }, reqs.length + '명')),
@@ -594,6 +693,11 @@ function vAdmin(app) {
           if (await guarded(() => S.sb.from('members').delete().eq('user_id', m.user_id).then(q), (m.name || m.email) + '의 권한을 해제했습니다')) refreshGate();
         } }, armed ? '정말 해제' : '권한 해제'));
     }))));
+
+  // 3. 학생 명단 수정하기: 반·번호·이름 수정, 삭제, 추가
+  app.append(h('h3', { id: 'admin-students', style: 'font-size:18px;margin:8px 0 0' }, '학생 명단 수정하기'));
+  if (!S.ready) { app.append(h('p', { class: 'muted' }, '명단을 불러오는 중입니다…')); return; }
+  eStudents(app, true);
 }
 
 function noStudents(app) {
@@ -624,6 +728,14 @@ function vHome(app) {
   const t = today(); watchDate(t);
   app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~9반'), h('h1', null, '2026 2학년 자습일지'), h('div', { class: 'today tnum' }, '오늘 ' + fmt(t)),
     h('div', { class: 'who' }, avatar(S.me), h('span', null, myName() + ' 선생님'), S.isAdmin ? h('span', { class: 'badge' }, '관리자') : null, h('button', { class: 'who-btn', onclick: () => S.clerk.signOut() }, '로그아웃'))));
+  // 공지사항: 제목 칸 바로 아래에 2줄까지만 보이고, 길면 "더 보기"로 펼친다
+  const nb = S.notice.body;
+  if (nb) {
+    const long = nb.split('\n').length > 2 || nb.length > 80;
+    app.append(h('div', { class: 'board', role: 'note', 'aria-label': '공지사항' }, h('span', { class: 'tag' }, '공지'),
+      h('div', { class: 'body' + (ui.noticeOpen ? '' : ' clamp') }, nb),
+      long ? h('button', { class: 'more', 'aria-expanded': String(ui.noticeOpen), onclick: () => { ui.noticeOpen = !ui.noticeOpen; render(); } }, ui.noticeOpen ? '접기' : '더 보기') : null));
+  }
   if (S.ready && S.students.length) {
     const c = { 결석: new Set(), 학원: new Set(), 외박: new Set(), 미체크: 0 };
     S.students.forEach(s => periodsOf(t).forEach(p => { const st = effective(s, t, p.k); if (st && c[st]) c[st].add(s.id); if (!st) c.미체크++; }));
@@ -644,7 +756,7 @@ function vHome(app) {
     const waiting = S.requests.filter(r => !S.members[r.id]).length;
     app.append(h('button', { class: 'tile admin-tile', onclick: () => go('admin') }, h('span', { class: 'n' }, '관리자'),
       h('b', null, '관리자 모드', waiting ? h('span', { class: 'pill s-결석', style: 'margin-left:8px' }, '승인 대기 ' + waiting) : null),
-      h('span', null, '접근 요청 승인, 권한 해제')));
+      h('span', null, '공지사항 입력, 학생 명단 수정, 접근 요청 승인, 권한 해제')));
   }
   if (S.ready && !S.students.length) noStudents(app);
   if (!S.ready && !S.noDb) app.append(h('p', { class: 'muted' }, '기록을 불러오는 중입니다…'));
@@ -662,10 +774,12 @@ function seatMap(app, list, saved, set, label) {
     const auto = autoStatus(s, ui.date, k);
     const cur = rec || auto;
     const lockedOut = auto === '외박' || rec === '외박';
-    const sched = auto === '학원';
-    const opts = sched ? ['학원', '선진실', '결석', '출석'] : ['선진실', '결석', '출석', '학원'];
+    const kind = schedOf(s, ui.date, k); // 학원 일정 칸의 종류(학원·스카·송학·클라)
+    const pres = isWeekend(ui.date) ? PRESENT : ['출석']; // 토·일은 교실출석 다음에 송학·클라
+    // 일정이 있는 칸은 그 종류부터 시작한다
+    const opts = kind ? [...new Set([kind, '학원', '기타', '스카', '선진실', '결석', ...pres])] : ['선진실', '결석', ...pres, '학원', '기타', '스카'];
     const next = () => { const i = opts.indexOf(cur); const v = opts[(i + 1) % opts.length]; set(s, k, v === auto ? null : v); };
-    return h('button', { class: 'seat s-' + (cur === '학원' && !sched ? '학원x' : cur || 'none'), style, disabled: S.readOnly || lockedOut, onclick: next,
+    return h('button', { class: 'seat s-' + (cur === '학원' && kind !== '학원' ? '학원x' : cur || 'none'), style, disabled: S.readOnly || lockedOut, onclick: next,
       'aria-label': `${s.cls}반 ${s.no}번 ${s.name} ${plabel} ${label(cur || '미체크')}` },
       h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, label(cur || '미체크')));
   };
@@ -685,8 +799,77 @@ function seatMap(app, list, saved, set, label) {
     h('div', { class: 'seatmap', style: 'grid-template-columns:repeat(auto-fill, minmax(110px, 1fr));min-width:0' }, rest.map(s => seatBtn(s, '')))));
 }
 
+// ----- 날짜별 메모 -----
+const memoTime = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+function memoItem(date, m, showCls) {
+  const armed = ui.armed === 'memo:' + m.id;
+  return h('div', { class: 'memo-item' }, h('div', { class: 'txt' }, m.body),
+    h('div', { class: 'meta' }, showCls ? h('span', { class: 'pill s-none', style: 'font-size:11px;padding:0 6px' }, m.cls ? m.cls + '반' : '선진실') : null,
+      h('span', { class: 'tnum', style: 'flex:1' }, (m.by ? nameOf(m.by) + ' · ' : '') + memoTime(m.at)),
+      h('button', { class: 'btn danger' + (armed ? ' armed' : ''), style: 'padding:2px 8px;font-size:12px', disabled: S.readOnly, onclick: () => {
+        if (!armed) { ui.armed = 'memo:' + m.id; render(); return; }
+        ui.armed = ''; guarded(() => API.deleteMemo(date, m.id), '메모를 지웠습니다');
+      } }, armed ? '정말 삭제' : '삭제')));
+}
+// 자습현황 체크 화면 오른쪽 아래에 떠 있는 메모 버튼과 창. 메모는 날짜마다 따로 저장된다.
+function memoFloat(app, date, cls) {
+  const list = memosOf(date, cls);
+  const where = cls === SJ ? '선진실' : cls + '반';
+  const fold = open => { ui.memoOpen = open; try { localStorage.setItem('memoFolded', open ? '0' : '1'); } catch (e) {} render(); };
+  // 접힌 상태: 작은 버튼만 떠 있다
+  if (!ui.memoOpen) { app.append(h('button', { class: 'memo-fab', 'aria-expanded': 'false', onclick: () => fold(true) },
+    '메모 펼치기', list.length ? h('span', { class: 'cnt tnum' }, list.length) : null)); return; }
+  const add = async () => {
+    const body = ui.memoText.trim(); if (!body) { toast('메모 내용을 입력하세요'); return; }
+    const key = memoKey(date, cls); // 저장하는 동안 날짜·반을 바꿔도 이 칸만 비운다
+    if (await guarded(() => API.addMemo(date, cls === SJ ? null : cls, body), where + ' 메모를 저장했습니다')) { delete ui.memoTexts[key]; render(); }
+  };
+  app.append(h('div', { class: 'panel memo-pop', role: 'dialog', 'aria-label': fmt(date) + ' ' + where + ' 메모' },
+    h('div', { class: 'group-h' }, fmt(date) + ' · ' + where + ' 메모', h('span', { class: 'muted tnum', style: 'font-weight:400;flex:1' }, list.length + '개'),
+      h('button', { class: 'btn', style: 'padding:4px 10px;font-size:13px', 'aria-expanded': 'true', onclick: () => fold(false) }, '접기')),
+    list.length ? h('div', { class: 'list', style: 'gap:6px' }, list.map(m => memoItem(date, m))) : h('p', { class: 'muted', style: 'margin:0;font-size:13px' }, '이 날짜에 ' + where + ' 메모가 없습니다.'),
+    h('div', { class: 'field' }, h('label', { for: 'memo-text' }, '새 메모 · 결석자 확인 화면에서도 보입니다'),
+      h('textarea', { id: 'memo-text', rows: 3, placeholder: '예) 김민준 야자2 조퇴 (보건실)', value: ui.memoText, disabled: S.readOnly,
+        oninput: e => { ui.memoText = e.target.value; }, onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) add(); } })),
+    h('div', { style: 'display:flex;gap:8px;justify-content:flex-end' },
+      h('button', { class: 'btn primary', disabled: S.readOnly, onclick: add }, '메모 저장'))));
+}
+
+// 체크 화면에서 기타를 고르면 메모 입력칸에 "번호 이름 기타사유: "를 넣고 메모 창을 펼쳐 이어서 쓰게 한다.
+// 선진실 화면은 여러 반이 섞여 있어 반도 붙인다. 이미 같은 줄이 있으면 다시 넣지 않는다.
+const memoLine = (s, sj) => (sj ? s.cls + '반 ' : '') + s.no + ' ' + s.name + ' 기타사유: ';
+// 기타를 취소하거나 다른 상태로 바꾸면 입력 중인 메모에서 그 학생 줄을 뺀다(사유를 적었어도). 이미 저장한 메모는 건드리지 않는다.
+function memoUnfill(s, sj) {
+  const line = memoLine(s, sj);
+  if (ui.memoText.split('\n').some(l => l.startsWith(line))) ui.memoText = ui.memoText.split('\n').filter(l => !l.startsWith(line)).join('\n');
+}
+// 자동으로 넣은 "번호 이름 기타사유:" 줄들을 (반,) 번호 차례로 다시 놓는다. 직접 쓴 다른 줄은 제자리에 둔다.
+const MEMO_AUTO = /^(?:(\d+)반 )?(\d+) .+? 기타사유: /;
+function memoSort(text) {
+  const lines = text.split('\n');
+  const idx = [], auto = [];
+  lines.forEach((l, i) => { const m = l.match(MEMO_AUTO); if (m) { idx.push(i); auto.push({ l, c: Number(m[1] || 0), n: Number(m[2]) }); } });
+  auto.sort((a, b) => (a.c - b.c) || (a.n - b.n));
+  idx.forEach((i, j) => { lines[i] = auto[j].l; });
+  return lines.join('\n');
+}
+function memoPrefill(s, sj) {
+  const line = memoLine(s, sj);
+  const t = ui.memoText;
+  if (!t.split('\n').some(l => l.startsWith(line))) ui.memoText = memoSort((t && !t.endsWith('\n') ? t + '\n' : t) + line);
+  ui.memoOpen = true; try { localStorage.setItem('memoFolded', '0'); } catch (e) {}
+  render();
+  const ta = document.getElementById('memo-text');
+  if (ta) { // 커서는 이 학생 줄 끝에 둔다 (번호 차례로 놓여 중간에 있을 수 있다)
+    const v = ta.value, at = v.startsWith(line) ? 0 : v.indexOf('\n' + line) + 1;
+    const end = at >= 0 && v.slice(at).startsWith(line) ? (v.indexOf('\n', at) < 0 ? v.length : v.indexOf('\n', at)) : v.length;
+    ta.focus(); ta.setSelectionRange(end, end);
+  }
+}
+
 function vCheck(app, bar) {
   watchDate(ui.date);
+  memoFloat(app, ui.date, ui.cls);
   const sj = ui.cls === SJ; // 선진실: 반마다 있는 선진실 학생을 모아 본다. 기록은 각자 원래 반 줄에 저장된다.
   app.append(h('div', { class: 'panel' }, h('div', { class: 'row' }, dateField('check-date', ui.date, d => { ui.date = d; render(); }, '날짜', true)),
     classChips(ui.cls, c => { ui.cls = c; render(); }, false, true)));
@@ -708,11 +891,15 @@ function vCheck(app, bar) {
     list.forEach(s => { ui.draft[s.id] = {}; PERIODS.forEach(p => { ui.draft[s.id][p.k] = saved(s, p.k); }); });
   }
   const label = st => sj && st === '출석' ? '교실출석' : st; // 선진실 화면에서만 출석을 교실출석으로 보여 준다(저장 값은 출석)
-  const set = (s, k, v) => { ui.draft[s.id] = ui.draft[s.id] || {}; ui.draft[s.id][k] = v; ui.dirty = true; render(); };
+  const weekend = isWeekend(ui.date);
+  const set = (s, k, v) => { ui.draft[s.id] = ui.draft[s.id] || {}; ui.draft[s.id][k] = v; ui.dirty = true;
+    if (v === '기타') memoPrefill(s, sj);
+    else { if (!Object.values(ui.draft[s.id]).includes('기타')) memoUnfill(s, sj); render(); } }; // 그 학생에게 남은 기타 교시가 없으면 자동으로 넣은 줄을 뺀다
   const cell = (s, p) => {
     const rec = ui.draft[s.id] ? ui.draft[s.id][p.k] : null;
     const auto = autoStatus(s, ui.date, p.k);
-    const sched = auto === '학원'; // 학원 일정이 있는 칸
+    const kind = schedOf(s, ui.date, p.k); // 학원 일정 칸의 종류(학원·스카·송학·클라)
+    const sched = !!kind; // 일정이 있는 칸
     if (auto === '외박' || rec === '외박') {
       const lv = leaveOn(s.id, ui.date);
       return h('td', null, pill('외박'), lv && lv.memo ? h('div', { class: 'muted', style: 'font-size:12px' }, lv.memo) : null);
@@ -721,18 +908,33 @@ function vCheck(app, bar) {
     // 학원 일정이 있는 칸은 학원이 기본이고, 자습에 오면 출석으로 바꾼다.
     // 학원 일정이 없는 학생도 학원을 고를 수 있다(붉은색으로 표시, 결석자 확인의 "일정 외 학원"에 나온다).
     const opts = s.sunjin ? (sched ? ['학원', '선진실', '출석', '결석'] : ['선진실', '출석', '결석', '학원'])
-      : sched ? (!rec || rec === '학원' || rec === '출석' ? ['학원', '출석'] : ['출석', '결석'])
+      : sched ? (!rec || AWAY.includes(rec) || PRESENT.includes(rec) ? ['학원', '출석'] : ['출석', '결석'])
       : ['출석', '결석', '학원'];
     const cur = rec || auto;
-    return h('td', null, h('div', { class: 'seg' }, opts.map(st => h('button', {
-      class: cur === st ? 'on-' + (st === '학원' && !sched ? '학원x' : st) : '', 'aria-pressed': String(cur === st), disabled: S.readOnly,
-      onclick: () => set(s, p.k, cur === st || st === auto ? null : st), // 눌린 것을 다시 누르면 일정대로(자동 상태)로 돌아간다
-    }, label(st)))));
+    return h('td', null, h('div', { class: 'seg' }, opts.map(st => {
+      // 학원 버튼: 학원·기타·스카 중 지금 값을 보여 주고, 다시 누르면 다음 것으로 바뀐다
+      if (st === '학원') {
+        const on = AWAY.includes(cur), show = on ? cur : '학원';
+        return h('button', { class: on ? 'on-' + (show === '학원' && kind !== '학원' ? '학원x' : show) : '', 'aria-pressed': String(on), disabled: S.readOnly, title: '누를 때마다 학원 → 기타 → 스카',
+          onclick: () => { const v = on ? AWAY[(AWAY.indexOf(cur) + 1) % AWAY.length] : '학원'; set(s, p.k, v === auto ? null : v); } }, show);
+      }
+      // 토·일요일 출석 버튼: 출석·송학·클라 중 지금 값을 보여 주고, 다시 누르면 다음 것으로 바뀐다
+      if (st === '출석' && (weekend || (cur !== '출석' && PRESENT.includes(cur)))) { // 평일이라도 일정이 송학·클라면 그 값을 보여 준다
+        const on = PRESENT.includes(cur), show = on ? cur : '출석';
+        return h('button', { class: on ? 'on-' + show : '', 'aria-pressed': String(on), disabled: S.readOnly, title: '누를 때마다 출석 → 송학 → 클라',
+          onclick: () => { const v = on ? PRESENT[(PRESENT.indexOf(cur) + 1) % PRESENT.length] : '출석'; set(s, p.k, v === auto ? null : v); } }, label(show));
+      }
+      return h('button', {
+        class: cur === st ? 'on-' + st : '', 'aria-pressed': String(cur === st), disabled: S.readOnly,
+        onclick: () => set(s, p.k, cur === st || st === auto ? null : st), // 눌린 것을 다시 누르면 일정대로(자동 상태)로 돌아간다
+      }, label(st));
+    })));
   };
   // counts
-  const cnt = { 출석: 0, 결석: 0, 학원: 0, 선진실: 0, 외박: 0, 미체크: 0 };
+  const cnt = { 출석: 0, 송학: 0, 클라: 0, 결석: 0, 학원: 0, 기타: 0, 스카: 0, 선진실: 0, 외박: 0, 미체크: 0 };
   list.forEach(s => PERIODS.forEach(p => { const rec = ui.draft[s.id] && ui.draft[s.id][p.k]; const st = rec || autoStatus(s, ui.date, p.k); cnt[st || '미체크']++; }));
   if (!sj && !cnt.선진실) delete cnt.선진실;
+  ['송학', '클라', '기타', '스카'].forEach(k => { if (!cnt[k]) delete cnt[k]; });
   const hint = sj ? '반마다 선진실로 표시된 학생을 모았습니다. 저장하면 각 학생의 원래 반 기록에 들어갑니다.'
     : '학원·외박·선진실은 일정대로 자동 표시됩니다. 빈 칸만 체크하세요. 학원 학생이 자습에 오면 출석을 누르세요. 일정에 없는 학원은 붉은색으로 표시됩니다.';
   app.append(h('div', { class: 'row', style: 'justify-content:space-between;align-items:center' },
@@ -755,7 +957,10 @@ function vCheck(app, bar) {
   bar.append(h('div', { class: 'savebar' }, h('div', { class: 'in' },
     h('span', { class: 'muted', style: 'font-size:13px' }, ui.dirty ? '저장하지 않은 변경이 있습니다' : r ? '마지막 저장 ' + new Date(r.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + (r.updatedBy ? ' · ' + nameOf(r.updatedBy) + ' 선생님' : '') : '아직 저장된 기록이 없습니다'),
     h('div', { class: 'row', style: 'gap:8px' },
-      ui.dirty ? h('button', { class: 'btn', onclick: () => { ui.dirty = false; render(); } }, '되돌리기') : null,
+      ui.dirty ? h('button', { class: 'btn', onclick: () => {
+        // 되돌리면 저장된 값에 기타가 없는 학생의 자동 메모 줄도 뺀다
+        list.forEach(s => { if (!PERIODS.some(p => saved(s, p.k) === '기타')) memoUnfill(s, sj); });
+        ui.dirty = false; render(); } }, '되돌리기') : null,
       h('button', { class: 'btn primary', disabled: S.readOnly || !ui.dirty, onclick: async (e) => {
         e.target.disabled = true;
         // 바뀐 칸만 반별로 모아 저장한다. 반 화면과 선진실 화면에서 같은 반 기록을 함께 고쳐도 서로 덮어쓰지 않게.
@@ -776,22 +981,27 @@ function vAbsent(app) {
   if (!S.students.length) return noStudents(app);
   const pool = (ui.absCls ? classStudents(ui.absCls) : S.students.slice().sort(byNo));
   // 학원출석: 학원 일정인데 출석으로 체크된 학생 / 학원추가: 학원 일정이 없는데 학원으로 체크된 학생
-  const groups = { 결석: [], 학원추가: [], 학원: [], 학원출석: [], 외박: [] };
+  const groups = { 결석: [], 학원추가: [], 학원: [], 기타: [], 스카: [], 학원출석: [], 외박: [] };
   let unchecked = 0;
   const PERIODS = periodsOf(ui.absDate);
   pool.forEach(s => {
     const per = {};
     PERIODS.forEach(p => { let st = effective(s, ui.absDate, p.k);
-      const sched = autoStatus(s, ui.absDate, p.k) === '학원';
-      if ((st === '출석' || st === '선진실') && sched) st = '학원출석';
-      else if (st === '학원' && !sched) st = '학원추가';
+      const kind = schedOf(s, ui.absDate, p.k);
+      if ((PRESENT.includes(st) || st === '선진실') && kind === '학원') st = '학원출석';
+      else if (st === '학원' && kind !== '학원') st = '학원추가';
       if (groups[st]) (per[st] = per[st] || []).push(p.label); if (!st) unchecked++; });
     Object.entries(per).forEach(([st, ps]) => groups[st].push({ s, ps }));
   });
   app.append(h('div', null, h('b', null, `${ui.absCls ? ui.absCls + '반' : '2학년 전체'} · ${fmt(ui.absDate)}`)));
+  // 그날의 메모: 반을 고르면 그 반 메모와 선진실 메모, 전체면 모든 반 메모를 반 순서로 보여 준다
+  const memos = (S.memos[ui.absDate] || []).filter(m => !ui.absCls || !m.cls || m.cls === ui.absCls)
+    .slice().sort((a, b) => ((a.cls || 99) - (b.cls || 99)) || (a.at - b.at));
+  if (memos.length) app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '메모', h('span', { class: 'tnum muted', style: 'font-weight:400' }, memos.length + '개')),
+    h('div', { class: 'list', style: 'gap:6px' }, memos.map(m => memoItem(ui.absDate, m, true)))));
   const total = Object.values(groups).reduce((n, g) => n + g.length, 0);
   if (!recLoaded(ui.absDate)) app.append(h('p', { class: 'muted' }, '이 날짜의 기록을 불러오는 중…'));
-  if (!total) app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, '결석·학원·외박 학생이 없습니다.')));
+  if (!total) app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, '결석·학원·기타·스카·외박 학생이 없습니다.')));
   Object.entries(groups).forEach(([st, rows]) => {
     if (!rows.length) return;
     app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, st === '학원출석' ? h('span', { class: 'pill s-출석' }, '학원 → 출석') : st === '학원추가' ? h('span', { class: 'pill s-학원x' }, '일정 외 학원') : pill(st), h('span', { class: 'tnum' }, rows.length + '명')),
@@ -946,8 +1156,11 @@ function vEdit(app, bar) {
 function eDay(app, bar) {
   if (ui.cls === SJ) ui.cls = 1; // 선진실은 체크 화면에만 있다
   watchDate(ui.date);
+  memoFloat(app, ui.date, ui.cls); // 체크 화면과 같은 메모 창 (같은 날짜 메모)
   const PERIODS = periodsOf(ui.date);
   if (!PERIODS.some(p => p.k === ui.period)) ui.period = 'p1';
+  // 이 교시를 바꿀 때: 다른 교시에 저장된 기타도 없으면 자동으로 넣은 메모 줄을 뺀다
+  const otherGita = s => PERIODS.some(p => p.k !== ui.period && recMark(ui.date, ui.cls, s.id, p.k) === '기타');
   app.append(h('div', { class: 'panel' },
     h('div', { class: 'row' }, dateField('edit-date', ui.date, d => { ui.date = d; render(); }, '날짜', true),
       h('div', { class: 'field' }, h('span', { class: 'lbl' }, '교시'), h('div', { class: 'chips' }, PERIODS.map(p => h('button', { class: 'chip', 'aria-pressed': String(ui.period === p.k), onclick: () => { ui.period = p.k; render(); } }, p.label))))),
@@ -965,14 +1178,17 @@ function eDay(app, bar) {
     h('tbody', null, list.map(s => {
       const auto = autoStatus(s, ui.date, ui.period); const v = ui.editDraft[s.id] || '';
       return h('tr', null, h('td', { class: 'no tnum' }, s.no), h('td', { class: 'name' }, s.name), h('td', null, pill(v || auto)),
-        h('td', null, h('select', { id: 'ed-' + s.id, 'aria-label': s.name + ' 상태', disabled: S.readOnly, onchange: e => { ui.editDraft[s.id] = e.target.value; ui.editDirty = true; render(); } },
+        h('td', null, h('select', { id: 'ed-' + s.id, 'aria-label': s.name + ' 상태', disabled: S.readOnly, onchange: e => { const nv = e.target.value; ui.editDraft[s.id] = nv; ui.editDirty = true;
+          if (nv === '기타') memoPrefill(s, false); else { if (!otherGita(s)) memoUnfill(s, false); render(); } } },
           h('option', { value: '' }, '자동' + (auto ? ` (${auto})` : ' (미체크)')),
           STATUSES.map(st => { const o = h('option', { value: st }, st); if (v === st) o.selected = true; return o; }))));
     })))));
   bar.append(h('div', { class: 'savebar' }, h('div', { class: 'in' },
     h('span', { class: 'muted', style: 'font-size:13px' }, ui.editDirty ? '저장하지 않은 변경이 있습니다' : '변경 사항 없음'),
     h('div', { class: 'row', style: 'gap:8px' },
-      ui.editDirty ? h('button', { class: 'btn', onclick: () => { ui.editDirty = false; render(); } }, '되돌리기') : null,
+      ui.editDirty ? h('button', { class: 'btn', onclick: () => {
+        list.forEach(s => { if (recMark(ui.date, ui.cls, s.id, ui.period) !== '기타' && !otherGita(s)) memoUnfill(s, false); });
+        ui.editDirty = false; render(); } }, '되돌리기') : null,
       h('button', { class: 'btn primary', disabled: S.readOnly || !ui.editDirty, onclick: async e => {
         e.target.disabled = true; const patch = {};
         list.forEach(s => patch[s.id] = { [ui.period]: ui.editDraft[s.id] || null });
@@ -982,18 +1198,24 @@ function eDay(app, bar) {
 
 function eAcademy(app) {
   app.append(h('div', { class: 'panel' }, classChips(ui.acaCls, c => { ui.acaCls = c; render(); }),
-    h('div', { class: 'muted', style: 'font-size:13px' }, '요일마다 학원 가는 교시 칸을 누르면 바로 저장되고, 그 요일 현황표에 "학원"으로 자동 표시됩니다.')));
+    h('div', { class: 'muted', style: 'font-size:13px' }, '칸을 누를 때마다 학원 → 스카 → 송학 → 클라 → 빈칸 순으로 바뀌고 바로 저장됩니다. 고른 것이 그 요일 현황표에 자동으로 표시됩니다.')));
   if (!S.students.length) return noStudents(app);
   const list = classStudents(ui.acaCls);
   if (!list.length) { app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, `${ui.acaCls}반에 등록된 학생이 없습니다.`))); return; }
   const setAca = (s, a) => guarded(() => API.updateStudent(s.id, { academy: a }), '학원 일정이 저장되었습니다');
   const WEEK = [1, 2, 3, 4, 5, 6, 0];
   const toggleSlot = (s, d, k) => {
-    const slots = JSON.parse(JSON.stringify((s.academy && s.academy.slots) || {}));
+    const a = JSON.parse(JSON.stringify(s.academy || {}));
+    const slots = a.slots || {}, kinds = a.kinds || {};
+    const now = schedKind(s.academy, d, k);
+    const nextKind = now ? SCHED_KINDS[SCHED_KINDS.indexOf(now) + 1] : '학원'; // 클라 다음은 빈칸
     const cur = slots[d] || [];
-    const next = cur.includes(k) ? cur.filter(x => x !== k) : ALL_PERIODS.map(p => p.k).filter(x => x === k || cur.includes(x));
-    if (next.length) slots[d] = next; else delete slots[d];
-    setAca(s, Object.keys(slots).length ? { slots } : null);
+    const ps = nextKind ? ALL_PERIODS.map(p => p.k).filter(x => x === k || cur.includes(x)) : cur.filter(x => x !== k);
+    if (ps.length) slots[d] = ps; else delete slots[d];
+    const km = kinds[d] || {};
+    if (nextKind && nextKind !== '학원') km[k] = nextKind; else delete km[k];
+    if (Object.keys(km).length) kinds[d] = km; else delete kinds[d];
+    setAca(s, Object.keys(slots).length ? (Object.keys(kinds).length ? { slots, kinds } : { slots }) : null);
   };
   app.append(h('div', { class: 'tablebox' }, h('table', { class: 'aca' },
     h('thead', null,
@@ -1001,27 +1223,36 @@ function eAcademy(app) {
       h('tr', null, WEEK.map(d => periodsOfDow(d).map((p, i) => h('th', { class: 'slot' + (i === 0 && d !== 1 ? ' sep' : ''), title: p.label }, p.short))))),
     h('tbody', null, list.map(s => h('tr', null, h('td', { class: 'no tnum' }, s.no), h('td', { class: 'name' }, s.name),
       WEEK.map(d => periodsOfDow(d).map((p, i) => {
-        const on = !!(s.academy && s.academy.slots && (s.academy.slots[d] || []).includes(p.k));
-        return h('td', { class: 'slot' + (i === 0 && d !== 1 ? ' sep' : '') }, h('button', { class: 'slot-btn', 'aria-pressed': String(on), 'aria-label': `${s.name} ${DOW[d]}요일 ${p.label} 학원`, disabled: S.readOnly, onclick: () => toggleSlot(s, d, p.k) }, on ? '학' : ''));
+        const kd = schedKind(s.academy, d, p.k);
+        return h('td', { class: 'slot' + (i === 0 && d !== 1 ? ' sep' : '') }, h('button', { class: 'slot-btn' + (kd ? ' k-' + kd : ''), 'aria-pressed': String(!!kd), title: kd || '',
+          'aria-label': `${s.name} ${DOW[d]}요일 ${p.label} ${kd || '일정 없음'}`, disabled: S.readOnly, onclick: () => toggleSlot(s, d, p.k) }, kd ? kd[0] : ''));
       }))))))));
-  app.append(h('p', { class: 'muted', style: 'font-size:13px;margin:0' }, '1 = 야자1, 2 = 야자2 · 토요일 전1·전2 = 오전1·2교시 · 일요일 후1·후2 = 오후1·2교시'));
+  app.append(h('p', { class: 'muted', style: 'font-size:13px;margin:0' }, '학 = 학원, 스 = 스카, 송 = 송학, 클 = 클라 · 1 = 야자1, 2 = 야자2 · 토요일 전1·전2 = 오전1·2교시 · 일요일 후1·후2 = 오후1·2교시'));
 }
 
-function eStudents(app) {
+// withCls: 관리자 모드의 학생 명단 수정하기에서는 반도 바꿀 수 있다
+function eStudents(app, withCls) {
   app.append(h('div', { class: 'panel' }, classChips(ui.stuCls, c => { ui.stuCls = c; ui.armed = ''; render(); })));
   const list = classStudents(ui.stuCls);
   const panel = h('div', { class: 'panel' }, h('div', { class: 'group-h' }, `${ui.stuCls}반 명단`, h('span', { class: 'muted tnum', style: 'font-weight:400' }, list.length + '명')));
+  if (withCls && list.length) panel.append(h('p', { class: 'muted', style: 'margin:0;font-size:13px' }, '반·번호·이름을 고치고 칸을 벗어나면 바로 저장됩니다. 반을 옮겨도 예전 출결 기록은 그대로 남습니다.'));
   if (!list.length) panel.append(h('p', { class: 'muted', style: 'margin:0' }, '아래 칸에 학생을 입력해 추가하세요.'));
   else panel.append(h('div', { class: 'list' }, list.map(s => {
+    const cl = withCls ? h('select', { id: 'cl-' + s.id, 'aria-label': '반', disabled: S.readOnly }, CLASSES.map(c => h('option', { value: c, selected: c === s.cls }, c + '반'))) : null;
     const no = h('input', { type: 'number', id: 'no-' + s.id, value: s.no, min: 1, 'aria-label': '번호', disabled: S.readOnly });
     const nm = h('input', { type: 'text', id: 'nm-' + s.id, value: s.name, 'aria-label': '이름', disabled: S.readOnly });
-    const save = () => { const n = Number(no.value), m = nm.value.trim(); if (!m || !n || (n === s.no && m === s.name)) return;
-      guarded(() => API.updateStudent(s.id, { no: n, name: m }), '수정되었습니다'); };
-    no.addEventListener('change', save); nm.addEventListener('change', save);
+    const save = () => {
+      const c = cl ? Number(cl.value) : s.cls, n = Number(no.value), m = nm.value.trim();
+      if (!m || !n || (c === s.cls && n === s.no && m === s.name)) return;
+      const dup = S.students.find(x => x.id !== s.id && x.cls === c && x.no === n);
+      if (dup) { toast(`${c}반 ${n}번은 이미 ${dup.name} 학생입니다`); if (cl) cl.value = s.cls; no.value = s.no; return; }
+      guarded(() => API.updateStudent(s.id, { cls: c, no: n, name: m }), c !== s.cls ? `${m} 학생을 ${c}반 ${n}번으로 옮겼습니다` : '수정되었습니다');
+    };
+    no.addEventListener('change', save); nm.addEventListener('change', save); if (cl) cl.addEventListener('change', save);
     const armed = ui.armed === s.id;
     const sjBtn = h('button', { class: 'chip sm sj', 'aria-pressed': String(s.sunjin), disabled: S.readOnly, title: '선진실 학생이면 켜세요',
       onclick: () => guarded(() => API.updateStudent(s.id, { sunjin: !s.sunjin }), s.name + (s.sunjin ? ' 학생을 선진실에서 뺐습니다' : ' 학생을 선진실로 표시했습니다')) }, '선진실');
-    return h('div', { class: 'item stu-row' }, no, nm, sjBtn, h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
+    return h('div', { class: 'item stu-row' }, cl, no, nm, sjBtn, h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
       if (!armed) { ui.armed = s.id; render(); return; }
       ui.armed = ''; guarded(() => API.deleteStudent(s.id), s.name + ' 학생을 삭제했습니다');
     } }, armed ? '정말 삭제' : '삭제'));
