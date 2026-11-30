@@ -244,6 +244,11 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .memo-fab { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 7;
   border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13px; background: var(--accent); color: var(--accent-ink); font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
 .memo-fab .cnt { margin-left: 6px; background: var(--accent-ink); color: var(--accent); border-radius: 999px; padding: 0 6px; font-size: 11px; }
+/* 체크 화면 왼쪽 아래: 지금 반의 교시별 출석 인원 (보기만, 눌러도 아래 칸이 눌린다) */
+.att-float { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 6;
+  pointer-events: none; padding: 4px 9px; border-radius: 8px; font-size: 11px; line-height: 1.45; background: var(--surface); border: 1px solid var(--line);
+  box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.att-float b { font-size: 12px; }
 /* 메모 창: 작게, 오른쪽 아래 구석. 저장 바 바로 위에 붙는다 */
 .memo-pop { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 8;
   width: min(270px, calc(100vw - 24px)); box-sizing: border-box; max-height: min(50vh, 380px); overflow-y: auto; padding: 10px; gap: 8px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
@@ -1142,6 +1147,12 @@ function vCheck(app, bar) {
     h('button', { class: 'btn', disabled: S.readOnly, onclick: () => {
       list.forEach(s => { ui.draft[s.id] = ui.draft[s.id] || {}; }); list.forEach(s => PERIODS.forEach(p => { if (!ui.draft[s.id][p.k] && !autoStatus(s, ui.date, p.k)) { ui.draft[s.id][p.k] = '출석'; ui.dirty = true; } })); render();
     } }, '빈 칸 모두 출석')));
+  // 왼쪽 아래 작은 창: 교시별 출석 인원 (저장 전 수정 포함). 선진실 화면은 선진실에 있는 인원.
+  const here = sj ? '선진실' : '출석';
+  app.append(h('div', { class: 'att-float', role: 'status', 'aria-label': title + ' 출석 인원' },
+    h('div', { class: 'muted' }, title + ' ' + (sj ? '선진실' : '출석') + ' / ' + list.length + '명'),
+    PERIODS.map(p => h('div', { class: 'tnum' }, p.label + ' ',
+      h('b', null, list.filter(s => ((ui.draft[s.id] && ui.draft[s.id][p.k]) || autoStatus(s, ui.date, p.k)) === here).length), '명'))));
   app.append(h('div', { class: 'counts' }, Object.entries(cnt).map(([k, n]) => h('span', { class: 'pill tnum ' + (k === '미체크' ? 's-none' : 's-' + k) }, `${label(k)} ${n}`))));
   if (sj) app.append(h('div', { class: 'row', style: 'gap:12px;align-items:center' },
     h('div', { class: 'chips', role: 'group', 'aria-label': '보기' }, [['seat', '배치도'], ['list', '명단']].map(([k, l]) => h('button', { class: 'chip sm', 'aria-pressed': String(ui.sjView === k), onclick: () => { ui.sjView = k; render(); } }, l))),
