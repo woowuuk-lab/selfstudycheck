@@ -350,6 +350,8 @@ const S = {
   members: {}, requests: [], myReq: null, hasAdmin: true, dataStarted: false,
   notice: { body: '', updatedAt: 0, updatedBy: null }, // 공지사항 (notice 표의 한 줄)
   memos: {}, // memos[date] = [{id, cls, body, by, at}] 날짜별 메모. recDates와 같은 날짜만 들고 있다
+  checks: {}, // checks[date] = {'학생id|결석': 확인한 사람 id} 결석자 확인의 확인 표시. recDates와 같은 날짜만 들고 있다
+  noChecks: false, // checks 표가 아직 없으면(schema.sql을 다시 실행하지 않음) 확인 기능을 숨긴다
 };
 const ui = {
   view: 'home', date: today(), absDate: yesterday(), cls: 1, period: 'p1', absCls: 0,
@@ -474,6 +476,12 @@ async function loadMemos(date) {
   if (res.error) { console.error(res.error); return; } // schema.sql을 아직 다시 실행하지 않았으면 메모 없이 넘어간다
   S.memos[date] = res.data.map(v => ({ id: v.id, cls: v.cls, body: String(v.body || ''), by: v.created_by, at: Date.parse(v.created_at) }));
 }
+async function loadChecks(date) {
+  const res = await S.sb.from('checks').select('sid, kind, checked_by').eq('date', date);
+  if (res.error) { console.error(res.error); S.noChecks = true; return; } // schema.sql을 아직 다시 실행하지 않았으면 확인 기능 없이 넘어간다
+  S.noChecks = false;
+  const m = {}; res.data.forEach(v => { m[v.sid + '|' + v.kind] = v.checked_by || ''; }); S.checks[date] = m;
+}
 // keep: 지금 화면이 함께 쓰는 날짜들(출력 화면의 일주일 등). 이 날짜들은 캐시에서 지우지 않는다.
 function watchDate(date, keep) {
   if (!S.sb || S.gate !== 'ok' || S.recDates[date]) return;
@@ -481,8 +489,9 @@ function watchDate(date, keep) {
   S.recDates[date] = { loaded: false };
   loadRecords(date).catch(() => { S.recDates[date] = { loaded: true }; }).finally(scheduleRender);
   loadMemos(date).catch(() => {}).finally(scheduleRender);
+  loadChecks(date).catch(() => {}).finally(scheduleRender);
   const all = Object.keys(S.recDates), max = Math.max(8, keep.length + 1);
-  if (all.length > max) all.filter(d => d !== today() && !keep.includes(d)).slice(0, all.length - max).forEach(d => { delete S.recDates[d]; delete S.recs[d]; delete S.memos[d]; });
+  if (all.length > max) all.filter(d => d !== today() && !keep.includes(d)).slice(0, all.length - max).forEach(d => { delete S.recDates[d]; delete S.recs[d]; delete S.memos[d]; delete S.checks[d]; });
 }
 async function loadNotice() {
   const res = await S.sb.from('notice').select('body, updated_at, updated_by').eq('id', 1).maybeSingle();
@@ -549,6 +558,7 @@ function startRealtime() {
       else if (t === 'records') { statsRev++; later('records', () => Promise.all(Object.keys(S.recDates).map(loadRecords))); }
       else if (t === 'notice') later('notice', loadNotice);
       else if (t === 'memos') later('memos', () => Promise.all(Object.keys(S.recDates).map(loadMemos)));
+      else if (t === 'checks') later('checks', () => Promise.all(Object.keys(S.recDates).map(loadChecks)));
       else if (t === 'members' || t === 'requests') later('gate', refreshGate);
     })
     .subscribe();
@@ -557,7 +567,7 @@ function startRealtime() {
 async function startData() {
   S.dataStarted = true;
   const timer = setTimeout(() => { if (!S.ready) { S.offline = true; render(); } }, 10000);
-  try { await Promise.all([loadStudents(), loadLeaves(), loadRecords(today()), loadMemos(today()), loadNotice()]); S.ready = true; S.offline = false; }
+  try { await Promise.all([loadStudents(), loadLeaves(), loadRecords(today()), loadMemos(today()), loadChecks(today()).catch(() => {}), loadNotice()]); S.ready = true; S.offline = false; }
   catch (e) { console.error(e); S.offline = true; }
   clearTimeout(timer);
 }
@@ -591,7 +601,7 @@ async function boot() {
     const id = user ? user.id : null;
     if (id === lastUser) return;
     lastUser = id;
-    S.dataStarted = false; S.ready = false; S.students = []; S.leaves = []; S.recs = {}; S.recDates = {}; S.memos = {}; S.members = {}; S.requests = [];
+    S.dataStarted = false; S.ready = false; S.students = []; S.leaves = []; S.recs = {}; S.recDates = {}; S.memos = {}; S.checks = {}; S.members = {}; S.requests = [];
     S.notice = { body: '', updatedAt: 0, updatedBy: null }; ui.noticeDraft = null;
     S.gate = 'loading'; render();
     refreshGate();
@@ -619,6 +629,8 @@ const API = {
   deleteLeave: id => S.sb.from('leaves').delete().eq('id', id).then(q).then(loadLeaves),
   addMemo: (date, cls, body) => S.sb.from('memos').insert({ date, cls, body, created_by: S.me.id }).then(q).then(() => loadMemos(date)),
   deleteMemo: (date, id) => S.sb.from('memos').delete().eq('id', id).then(q).then(() => loadMemos(date)),
+  setCheck: (date, sid, kind, on) => (on ? S.sb.from('checks').upsert({ date, sid, kind, checked_by: S.me.id, checked_at: new Date().toISOString() })
+    : S.sb.from('checks').delete().eq('date', date).eq('sid', sid).eq('kind', kind)).then(q).then(() => loadChecks(date)),
   saveNotice: body => S.sb.from('notice').upsert({ id: 1, body, updated_at: new Date().toISOString(), updated_by: S.me.id }).then(q).then(loadNotice),
 };
 
@@ -840,7 +852,7 @@ function classChips(cur, onpick, withAll, withSj) {
 
 // ----- home -----
 function vHome(app) {
-  const t = today(); watchDate(t);
+  const t = today(); watchDate(t); watchDate(yesterday(), NOTIFY_DAYS()); // 어제 기록은 결석자 확인 알림에 쓴다
   app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~9반'), h('h1', null, '2026 2학년 자습일지'), h('div', { class: 'today tnum' }, '오늘 ' + fmt(t)),
     h('div', { class: 'who' }, avatar(S.me), h('span', null, myName() + ' 선생님'), S.isAdmin ? h('span', { class: 'badge' }, '관리자') : null,
       clsSelect(myCls(), setMyCls, { class: 'my-cls', title: '내 반: 결석자 확인을 열면 이 반이 먼저 나옵니다' }),
@@ -869,7 +881,10 @@ function vHome(app) {
     ['print', '자습일지 출력', '고른 날부터 일주일 자습일지를 양식대로 인쇄'],
     ['roster', '학생 명단 수정하기', '반별 이름·반·번호 수정, 추가·삭제, 선진실 학생 지정'],
   ];
-  app.append(h('div', { class: 'menu' }, tiles.map(([v, t1, t2], i) => h('button', { class: 'tile', onclick: () => go(v) }, h('span', { class: 'n' }, String(i + 1)), h('b', null, t1), h('span', null, t2)))));
+  // 결석자 확인: 내 반에서 어제 확인하지 않은 결석·일정 외 학원 학생 수를 알림으로 붙인다
+  const unconf = myUnconfirmed();
+  const badge = v => v === 'absent' && unconf ? h('span', { class: 'pill s-결석', style: 'margin-left:8px', title: `${myCls()}반 어제 확인하지 않은 결석·일정 외 학원 학생` }, `미확인 ${unconf}`) : null;
+  app.append(h('div', { class: 'menu' }, tiles.map(([v, t1, t2], i) => h('button', { class: 'tile', onclick: () => go(v) }, h('span', { class: 'n' }, String(i + 1)), h('b', null, t1, badge(v)), h('span', null, t2)))));
   if (S.isAdmin) {
     const waiting = S.requests.filter(r => !S.members[r.id]).length;
     app.append(h('button', { class: 'tile admin-tile', onclick: () => go('admin') }, h('span', { class: 'n' }, '관리자'),
@@ -1192,6 +1207,37 @@ function vCheck(app, bar) {
 }
 
 // ----- absent -----
+// 결석자 확인의 묶음. 학원출석: 학원 일정인데 출석으로 체크된 학생 / 학원추가: 학원 일정이 없는데 학원으로 체크된 학생(일정 외 학원)
+function absentGroups(date, pool) {
+  const groups = { 결석: [], 학원추가: [], 학원: [], 기타: [], 스카: [], 학원출석: [], 외박: [] };
+  let unchecked = 0;
+  const PERIODS = periodsOf(date);
+  pool.forEach(s => {
+    const per = {};
+    PERIODS.forEach(p => { let st = effective(s, date, p.k);
+      const kind = schedOf(s, date, p.k);
+      if ((PRESENT.includes(st) || st === '선진실') && kind === '학원') st = '학원출석';
+      else if (st === '학원' && kind !== '학원') st = '학원추가';
+      if (groups[st]) (per[st] = per[st] || []).push(p.label); if (!st) unchecked++; });
+    Object.entries(per).forEach(([st, ps]) => groups[st].push({ s, ps }));
+  });
+  return { groups, unchecked };
+}
+// 선생님이 확인 표시를 하는 묶음
+const CHECK_KINDS = ['결석', '학원추가'];
+const isChecked = (date, sid, kind) => !!S.checks[date] && (sid + '|' + kind) in S.checks[date];
+// 내 반에서 확인하지 않은 결석·일정 외 학원 학생 수 (어제 날짜만). 반을 정하지 않았거나 확인 기능이 없으면 0
+const NOTIFY_DAYS = () => [yesterday()];
+function myUnconfirmed() {
+  const c = myCls(); if (!c || S.noChecks || !S.ready) return 0;
+  const pool = classStudents(c);
+  return NOTIFY_DAYS().reduce((n, d) => {
+    if (!recLoaded(d) || !S.checks[d]) return n;
+    const { groups } = absentGroups(d, pool);
+    return n + CHECK_KINDS.reduce((m, k) => m + groups[k].filter(({ s }) => !isChecked(d, s.id, k)).length, 0);
+  }, 0);
+}
+
 function vAbsent(app) {
   // 처음 열 때는 내 반을 고른 채로 시작한다 (반을 정하지 않았으면 전체). 회원 정보가 늦게 오면 그때 맞춘다.
   if (!ui.absClsSet && S.members[S.me.id]) { ui.absCls = myCls(); ui.absClsSet = true; }
@@ -1202,34 +1248,39 @@ function vAbsent(app) {
   if (!S.students.length) return noStudents(app);
   const mine = myCls();
   const pool = ui.absCls ? classStudents(ui.absCls) : S.students.slice().sort((a, b) => ((b.cls === mine) - (a.cls === mine)) || byNo(a, b)); // 전체에서는 내 반이 먼저
-  // 학원출석: 학원 일정인데 출석으로 체크된 학생 / 학원추가: 학원 일정이 없는데 학원으로 체크된 학생
-  const groups = { 결석: [], 학원추가: [], 학원: [], 기타: [], 스카: [], 학원출석: [], 외박: [] };
-  let unchecked = 0;
-  const PERIODS = periodsOf(ui.absDate);
-  pool.forEach(s => {
-    const per = {};
-    PERIODS.forEach(p => { let st = effective(s, ui.absDate, p.k);
-      const kind = schedOf(s, ui.absDate, p.k);
-      if ((PRESENT.includes(st) || st === '선진실') && kind === '학원') st = '학원출석';
-      else if (st === '학원' && kind !== '학원') st = '학원추가';
-      if (groups[st]) (per[st] = per[st] || []).push(p.label); if (!st) unchecked++; });
-    Object.entries(per).forEach(([st, ps]) => groups[st].push({ s, ps }));
-  });
+  const { groups, unchecked } = absentGroups(ui.absDate, pool);
   app.append(h('div', null, h('b', null, `${ui.absCls ? ui.absCls + '반' : '2학년 전체'} · ${fmt(ui.absDate)}`)));
   // 그날의 메모: 반을 고르면 그 반 메모와 선진실 메모, 전체면 모든 반 메모를 반 순서로 보여 준다
   const memos = (S.memos[ui.absDate] || []).filter(m => !ui.absCls || !m.cls || m.cls === ui.absCls)
     .slice().sort((a, b) => ((a.cls || 99) - (b.cls || 99)) || (a.at - b.at));
-  if (memos.length) app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '메모', h('span', { class: 'tnum muted', style: 'font-weight:400' }, memos.length + '개')),
-    h('div', { class: 'list', style: 'gap:6px' }, memos.map(m => memoItem(ui.absDate, m, true)))));
+  // 반별로 묶어 반 이름 아래에 보여 준다. 메모가 없어도 칸은 보여서 어디서 보는지 알 수 있게 한다.
+  const memoGroups = [];
+  memos.forEach(m => { const g = memoGroups[memoGroups.length - 1];
+    if (g && g.cls === m.cls) g.list.push(m); else memoGroups.push({ cls: m.cls, list: [m] }); });
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '반별 메모', h('span', { class: 'tnum muted', style: 'font-weight:400' }, memos.length + '개')),
+    memos.length ? memoGroups.map(g => h('div', { style: 'margin-top:6px' },
+      h('div', { style: 'font-size:13px;font-weight:600;margin-bottom:4px' }, (g.cls ? g.cls + '반' : '선진실') + ` (${g.list.length})`),
+      h('div', { class: 'list', style: 'gap:6px' }, g.list.map(m => memoItem(ui.absDate, m, false)))))
+      : h('div', { class: 'muted', style: 'font-size:13px' }, (ui.absCls ? ui.absCls + '반·선진실' : '이 날짜') + ' 메모가 없습니다.')));
   const total = Object.values(groups).reduce((n, g) => n + g.length, 0);
   if (!recLoaded(ui.absDate)) app.append(h('p', { class: 'muted' }, '이 날짜의 기록을 불러오는 중…'));
   if (!total) app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, '결석·학원·기타·스카·외박 학생이 없습니다.')));
   Object.entries(groups).forEach(([st, rows]) => {
     if (!rows.length) return;
-    app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, st === '학원출석' ? h('span', { class: 'pill s-출석' }, '학원 → 출석') : st === '학원추가' ? h('span', { class: 'pill s-학원x' }, '일정 외 학원') : pill(st), h('span', { class: 'tnum' }, rows.length + '명')),
+    // 결석·일정 외 학원은 학생마다 확인 칸이 있다. 누르면 바로 저장되고, 다시 누르면 확인을 푼다.
+    const checkable = CHECK_KINDS.includes(st) && !S.noChecks && !!S.checks[ui.absDate];
+    const left = checkable ? rows.filter(({ s }) => !isChecked(ui.absDate, s.id, st)).length : 0;
+    const checkBtn = s => { const done = isChecked(ui.absDate, s.id, st); const by = done ? S.checks[ui.absDate][s.id + '|' + st] : '';
+      return h('label', { class: 'chk', style: 'display:inline-flex;align-items:center;gap:4px;font-size:13px;cursor:pointer;white-space:nowrap', title: done && by ? nameOf(by) + ' 선생님이 확인함' : null },
+        h('input', { type: 'checkbox', checked: done, disabled: S.readOnly, 'aria-label': `${s.name} 확인`, onchange: e => guarded(() => API.setCheck(ui.absDate, s.id, st, e.target.checked)) }),
+        done ? h('span', null, '확인', by ? h('span', { class: 'muted' }, ' · ' + nameOf(by)) : null) : h('b', { style: 'color:var(--bad)' }, '확인'));
+    };
+    app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, st === '학원출석' ? h('span', { class: 'pill s-출석' }, '학원 → 출석') : st === '학원추가' ? h('span', { class: 'pill s-학원x' }, '일정 외 학원') : pill(st),
+        h('span', { class: 'tnum' }, rows.length + '명', checkable ? h('span', { class: 'muted', style: 'font-weight:400' }, left ? ` · 미확인 ${left}명` : ' · 모두 확인') : null)),
       h('div', { class: 'list' }, rows.map(({ s, ps }) => { const lv = st === '외박' && leaveOn(s.id, ui.absDate);
         return h('div', { class: 'item' }, h('span', { class: 'tnum muted', style: 'min-width:64px' }, `${s.cls}반 ${s.no}번`), h('b', { class: 'grow' }, s.name),
-          h('span', { class: 'muted', style: 'font-size:13px' }, ps.join(' · ')), lv && lv.memo ? h('span', { class: 'muted', style: 'font-size:13px;flex-basis:100%' }, lv.memo) : null); }))));
+          h('span', { class: 'muted', style: 'font-size:13px' }, ps.join(' · ')), checkable ? checkBtn(s) : null,
+          lv && lv.memo ? h('span', { class: 'muted', style: 'font-size:13px;flex-basis:100%' }, lv.memo) : null); }))));
   });
   if (unchecked) app.append(h('p', { class: 'muted', style: 'font-size:13px' }, `아직 체크되지 않은 칸이 ${unchecked}개 있습니다.`));
 }
@@ -1380,42 +1431,41 @@ function eDay(app, bar) {
   if (ui.cls === SJ) ui.cls = 1; // 선진실은 체크 화면에만 있다
   watchDate(ui.date);
   memoFloat(app, ui.date, ui.cls); // 체크 화면과 같은 메모 창 (같은 날짜 메모)
-  const PERIODS = periodsOf(ui.date);
-  if (!PERIODS.some(p => p.k === ui.period)) ui.period = 'p1';
-  // 이 교시를 바꿀 때: 다른 교시에 저장된 기타도 없으면 자동으로 넣은 메모 줄을 뺀다
-  const otherGita = s => PERIODS.some(p => p.k !== ui.period && recMark(ui.date, ui.cls, s.id, p.k) === '기타');
+  const PERIODS = periodsOf(ui.date); // 그날의 교시를 한 화면에 모두 보여 준다 (평일 2개, 주말 4개)
+  // 한 칸을 바꿀 때: 다른 교시에도 기타가 없으면 자동으로 넣은 메모 줄을 뺀다
+  const otherGita = (s, k) => PERIODS.some(p => p.k !== k && (ui.editDraft[s.id] || {})[p.k] === '기타');
   app.append(h('div', { class: 'panel' },
-    h('div', { class: 'row' }, dateField('edit-date', ui.date, d => { ui.date = d; render(); }, '날짜', true),
-      h('div', { class: 'field' }, h('span', { class: 'lbl' }, '교시'), h('div', { class: 'chips' }, PERIODS.map(p => h('button', { class: 'chip', 'aria-pressed': String(ui.period === p.k), onclick: () => { ui.period = p.k; render(); } }, p.label))))),
+    h('div', { class: 'row' }, dateField('edit-date', ui.date, d => { ui.date = d; render(); }, '날짜', true)),
     classChips(ui.cls, c => { ui.cls = c; render(); })));
   if (!S.students.length) return noStudents(app);
   const list = classStudents(ui.cls);
   if (!list.length) { app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, `${ui.cls}반에 등록된 학생이 없습니다.`))); return; }
-  const key = ui.date + '_' + ui.cls + '_' + ui.period;
-  if (ui.editKey !== key || !ui.editDirty) { ui.editKey = key; ui.editDirty = false; ui.editDraft = {}; list.forEach(s => ui.editDraft[s.id] = recMark(ui.date, ui.cls, s.id, ui.period) || ''); }
-  const plabel = PERIODS.find(p => p.k === ui.period).label;
-  app.append(h('div', null, h('b', null, `${ui.cls}반 · ${fmt(ui.date)} · ${plabel}`),
+  const key = ui.date + '_' + ui.cls;
+  if (ui.editKey !== key || !ui.editDirty) { ui.editKey = key; ui.editDirty = false; ui.editDraft = {};
+    list.forEach(s => { const d = ui.editDraft[s.id] = {}; PERIODS.forEach(p => d[p.k] = recMark(ui.date, ui.cls, s.id, p.k) || ''); }); }
+  app.append(h('div', null, h('b', null, `${ui.cls}반 · ${fmt(ui.date)}`),
     h('div', { class: 'muted', style: 'font-size:13px' }, '"자동"은 학원 일정·외박 설정을 따릅니다. 그날만 학원에 가는 학생은 여기서 학원으로 바꾸세요.')));
+  const cell = (s, p) => {
+    const auto = autoStatus(s, ui.date, p.k); const v = ui.editDraft[s.id][p.k] || '';
+    return h('td', null, h('div', { style: 'display:flex;flex-direction:column;align-items:flex-start;gap:4px' }, pill(v || auto),
+      h('select', { id: 'ed-' + s.id + '-' + p.k, 'aria-label': `${s.name} ${p.label} 상태`, disabled: S.readOnly, onchange: e => { const nv = e.target.value; ui.editDraft[s.id][p.k] = nv; ui.editDirty = true;
+        if (nv === '기타') memoPrefill(s, false); else { if (!otherGita(s, p.k)) memoUnfill(s, false); render(); } } },
+        h('option', { value: '' }, '자동' + (auto ? ` (${auto})` : ' (미체크)')),
+        STATUSES.filter(st => !(s.tonghak && st === '결석' && v !== '결석')).map(st => { // 통학 학생은 결석을 고를 수 없다 (이미 저장된 결석은 보이게 둔다)
+          const o = h('option', { value: st }, st); if (v === st) o.selected = true; return o; }))));
+  };
   app.append(h('div', { class: 'tablebox' }, h('table', null,
-    h('thead', null, h('tr', null, h('th', null, '번호'), h('th', null, '이름'), h('th', null, '현재'), h('th', null, '바꾸기'))),
-    h('tbody', null, list.map(s => {
-      const auto = autoStatus(s, ui.date, ui.period); const v = ui.editDraft[s.id] || '';
-      return h('tr', null, h('td', { class: 'no tnum' }, s.no), h('td', { class: 'name' }, s.name), h('td', null, pill(v || auto)),
-        h('td', null, h('select', { id: 'ed-' + s.id, 'aria-label': s.name + ' 상태', disabled: S.readOnly, onchange: e => { const nv = e.target.value; ui.editDraft[s.id] = nv; ui.editDirty = true;
-          if (nv === '기타') memoPrefill(s, false); else { if (!otherGita(s)) memoUnfill(s, false); render(); } } },
-          h('option', { value: '' }, '자동' + (auto ? ` (${auto})` : ' (미체크)')),
-          STATUSES.filter(st => !(s.tonghak && st === '결석' && v !== '결석')).map(st => { // 통학 학생은 결석을 고를 수 없다 (이미 저장된 결석은 보이게 둔다)
-           const o = h('option', { value: st }, st); if (v === st) o.selected = true; return o; }))));
-    })))));
+    h('thead', null, h('tr', null, h('th', null, '번호'), h('th', null, '이름'), PERIODS.map(p => h('th', null, p.label)))),
+    h('tbody', null, list.map(s => h('tr', null, h('td', { class: 'no tnum' }, s.no), h('td', { class: 'name' }, s.name), PERIODS.map(p => cell(s, p))))))));
   bar.append(h('div', { class: 'savebar' }, h('div', { class: 'in' },
     h('span', { class: 'muted', style: 'font-size:13px' }, ui.editDirty ? '저장하지 않은 변경이 있습니다' : '변경 사항 없음'),
     h('div', { class: 'row', style: 'gap:8px' },
       ui.editDirty ? h('button', { class: 'btn', onclick: () => {
-        list.forEach(s => { if (recMark(ui.date, ui.cls, s.id, ui.period) !== '기타' && !otherGita(s)) memoUnfill(s, false); });
+        list.forEach(s => { if (!PERIODS.some(p => recMark(ui.date, ui.cls, s.id, p.k) === '기타')) memoUnfill(s, false); });
         ui.editDirty = false; render(); } }, '되돌리기') : null,
       h('button', { class: 'btn primary', disabled: S.readOnly || !ui.editDirty, onclick: async e => {
         e.target.disabled = true; const patch = {};
-        list.forEach(s => patch[s.id] = { [ui.period]: ui.editDraft[s.id] || null });
+        list.forEach(s => { patch[s.id] = {}; PERIODS.forEach(p => patch[s.id][p.k] = ui.editDraft[s.id][p.k] || null); });
         const ok = await guarded(() => saveMarks(ui.date, ui.cls, patch), '저장되었습니다'); if (ok) ui.editDirty = false; render();
       } }, '저장')))));
 }

@@ -191,11 +191,26 @@ revoke all on public.memos from anon;
 drop policy if exists memos_all on public.memos;
 create policy memos_all on public.memos for all to authenticated using (public.is_member()) with check (public.is_member());
 
+-- ---------- 결석자 확인의 "확인" 표시 (결석·일정 외 학원 학생을 선생님이 확인했는지) ----------
+create table if not exists public.checks (
+  date       date not null,
+  sid        uuid not null references public.students(id) on delete cascade,
+  kind       text not null check (kind in ('결석', '학원추가')), -- 학원추가 = 일정 외 학원
+  checked_by text,
+  checked_at timestamptz not null default now(),
+  primary key (date, sid, kind)
+);
+alter table public.checks enable row level security;
+grant select, insert, update, delete on public.checks to authenticated;
+revoke all on public.checks from anon;
+drop policy if exists checks_all on public.checks;
+create policy checks_all on public.checks for all to authenticated using (public.is_member()) with check (public.is_member());
+
 -- ---------- 실시간 반영 ----------
 do $$
 declare t text;
 begin
-  foreach t in array array['members', 'requests', 'students', 'leaves', 'records', 'notice', 'memos'] loop
+  foreach t in array array['members', 'requests', 'students', 'leaves', 'records', 'notice', 'memos', 'checks'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;
