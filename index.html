@@ -423,6 +423,14 @@ function recMark(date, cls, sid, p) {
   for (const c in day) { if (Number(c) === cls) continue; const o = day[c].marks && day[c].marks[sid]; if (o && o[p]) return o[p]; }
   return null;
 }
+// 자습일지 수정하기에서 저장한 학원 칸이면 marks[학생]['교시_ok']가 있다 (그날만 가는 학원으로 확인됨)
+function markOk(date, sid, p) {
+  const day = S.recs[date]; if (!day) return false;
+  for (const c in day) { const m = day[c].marks && day[c].marks[sid]; if (m && m[p]) return !!m[p + '_ok']; }
+  return false;
+}
+// 저장된 값이 학원이고, 자습일지 수정하기에서 확인된 칸인지
+const okAcademy = (s, date, p) => recMark(date, s.cls, s.id, p) === '학원' && markOk(date, s.id, p);
 function effective(stu, date, p) { return recMark(date, stu.cls, stu.id, p) || autoStatus(stu, date, p); }
 function recLoaded(date) { return !!(S.recDates[date] && S.recDates[date].loaded); }
 
@@ -641,7 +649,9 @@ async function saveMarks(date, cls, patch) {
   const marks = JSON.parse(JSON.stringify((fresh && fresh.marks) || {}));
   for (const [sid, ps] of Object.entries(patch)) {
     marks[sid] = Object.assign({}, marks[sid] || {});
-    for (const [p, v] of Object.entries(ps)) { if (v) marks[sid][p] = v; else delete marks[sid][p]; }
+    for (const [p, v] of Object.entries(ps)) { if (v) marks[sid][p] = v; else delete marks[sid][p];
+      // 칸 값을 바꾸면서 확인 표시(_ok)를 같이 보내지 않았으면 예전 확인 표시는 지운다
+      if (!p.endsWith('_ok') && !((p + '_ok') in ps)) delete marks[sid][p + '_ok']; }
     if (!Object.keys(marks[sid]).length) delete marks[sid];
   }
   q(await S.sb.from('records').upsert({ date, cls, marks, updated_at: new Date().toISOString(), updated_by: S.me.id }));
@@ -653,6 +663,7 @@ const VIEWS = ['home', 'check', 'absent', 'edit', 'leave', 'stats', 'print', 'ro
 function go(v) { if (location.hash !== '#' + v) location.hash = v; else { ui.view = v; render(); } }
 function fromHash() { const v = location.hash.slice(1); ui.view = VIEWS.includes(v) ? v : 'home';
   if (ui.view === 'absent') { ui.absDate = yesterday(); ui.absClsSet = false; } // 결석자 확인은 열 때마다 어제 날짜, 내 반으로 시작한다
+  if (ui.view === 'edit') ui.editClsSet = false; // 자습일지 수정하기도 열 때마다 내 반으로 시작한다
   window.scrollTo(0, 0); render(); }
 window.addEventListener('hashchange', fromHash);
 
@@ -997,7 +1008,7 @@ function seatMap(app, list, saved, set, label) {
       : auto === '통학' ? ['통학', '선진실', ...pres]
       : kind ? [...new Set([kind, '학원', '기타', '스카', '선진실', '결석', ...pres])] : ['선진실', '결석', ...pres, '학원', '기타', '스카'];
     const next = () => { const i = opts.indexOf(cur); const v = opts[(i + 1) % opts.length]; set(s, k, v === auto ? null : v); };
-    return seatDraggable(h('button', { class: 'seat s-' + (cur === '학원' && kind !== '학원' ? '학원x' : cur || 'none'), style, disabled: S.readOnly, onclick: next, 'data-drop': pos,
+    return seatDraggable(h('button', { class: 'seat s-' + (cur === '학원' && kind !== '학원' && !okAcademy(s, ui.date, k) ? '학원x' : cur || 'none'), style, disabled: S.readOnly, onclick: next, 'data-drop': pos,
       'aria-label': `${s.cls}반 ${s.no}번 ${s.name} ${plabel} ${label(cur || '미체크')}` },
       h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, label(cur || '미체크'))), s);
   };
@@ -1135,7 +1146,7 @@ function vCheck(app, bar) {
       // 학원 버튼: 학원·기타·스카 중 지금 값을 보여 주고, 다시 누르면 다음 것으로 바뀐다
       if (st === '학원') {
         const on = AWAY.includes(cur), show = on ? cur : '학원';
-        return h('button', { class: on ? 'on-' + (show === '학원' && kind !== '학원' ? '학원x' : show) : '', 'aria-pressed': String(on), disabled: S.readOnly, title: '누를 때마다 학원 → 기타 → 스카',
+        return h('button', { class: on ? 'on-' + (show === '학원' && kind !== '학원' && !okAcademy(s, ui.date, p.k) ? '학원x' : show) : '', 'aria-pressed': String(on), disabled: S.readOnly, title: '누를 때마다 학원 → 기타 → 스카',
           onclick: () => { const v = on ? AWAY[(AWAY.indexOf(cur) + 1) % AWAY.length] : '학원'; set(s, p.k, v === auto ? null : v); } }, show);
       }
       // 토·일요일 출석 버튼: 출석·송학·클라 중 지금 값을 보여 주고, 다시 누르면 다음 것으로 바뀐다
@@ -1208,8 +1219,9 @@ function vCheck(app, bar) {
 
 // ----- absent -----
 // 결석자 확인의 묶음. 학원출석: 학원 일정인데 출석으로 체크된 학생 / 학원추가: 학원 일정이 없는데 학원으로 체크된 학생(일정 외 학원)
+// 학원확인: 학원 일정이 없지만 자습일지 수정하기에서 그날만 가는 학원으로 등록한 학생(확인된 학원)
 function absentGroups(date, pool) {
-  const groups = { 결석: [], 학원추가: [], 학원: [], 기타: [], 스카: [], 학원출석: [], 외박: [] };
+  const groups = { 결석: [], 학원추가: [], 학원확인: [], 학원: [], 기타: [], 스카: [], 학원출석: [], 외박: [] };
   let unchecked = 0;
   const PERIODS = periodsOf(date);
   pool.forEach(s => {
@@ -1217,7 +1229,7 @@ function absentGroups(date, pool) {
     PERIODS.forEach(p => { let st = effective(s, date, p.k);
       const kind = schedOf(s, date, p.k);
       if ((PRESENT.includes(st) || st === '선진실') && kind === '학원') st = '학원출석';
-      else if (st === '학원' && kind !== '학원') st = '학원추가';
+      else if (st === '학원' && kind !== '학원') st = okAcademy(s, date, p.k) ? '학원확인' : '학원추가';
       if (groups[st]) (per[st] = per[st] || []).push(p.label); if (!st) unchecked++; });
     Object.entries(per).forEach(([st, ps]) => groups[st].push({ s, ps }));
   });
@@ -1275,7 +1287,7 @@ function vAbsent(app) {
         h('input', { type: 'checkbox', checked: done, disabled: S.readOnly, 'aria-label': `${s.name} 확인`, onchange: e => guarded(() => API.setCheck(ui.absDate, s.id, st, e.target.checked)) }),
         done ? h('span', null, '확인', by ? h('span', { class: 'muted' }, ' · ' + nameOf(by)) : null) : h('b', { style: 'color:var(--bad)' }, '확인'));
     };
-    app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, st === '학원출석' ? h('span', { class: 'pill s-출석' }, '학원 → 출석') : st === '학원추가' ? h('span', { class: 'pill s-학원x' }, '일정 외 학원') : pill(st),
+    app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, st === '학원출석' ? h('span', { class: 'pill s-출석' }, '학원 → 출석') : st === '학원추가' ? h('span', { class: 'pill s-학원x' }, '일정 외 학원') : st === '학원확인' ? h('span', { class: 'pill s-학원' }, '확인된 학원') : pill(st),
         h('span', { class: 'tnum' }, rows.length + '명', checkable ? h('span', { class: 'muted', style: 'font-weight:400' }, left ? ` · 미확인 ${left}명` : ' · 모두 확인') : null)),
       h('div', { class: 'list' }, rows.map(({ s, ps }) => { const lv = st === '외박' && leaveOn(s.id, ui.absDate);
         return h('div', { class: 'item' }, h('span', { class: 'tnum muted', style: 'min-width:64px' }, `${s.cls}반 ${s.no}번`), h('b', { class: 'grow' }, s.name),
@@ -1428,6 +1440,8 @@ function vEdit(app, bar) {
 }
 
 function eDay(app, bar) {
+  // 처음 열 때는 내 반으로 시작한다 (저장 안 한 수정이 있으면 그대로 둔다). 회원 정보가 늦게 오면 그때 맞춘다.
+  if (!ui.editClsSet && S.members[S.me.id]) { if (myCls() && !ui.editDirty) ui.cls = myCls(); ui.editClsSet = true; }
   if (ui.cls === SJ) ui.cls = 1; // 선진실은 체크 화면에만 있다
   watchDate(ui.date);
   memoFloat(app, ui.date, ui.cls); // 체크 화면과 같은 메모 창 (같은 날짜 메모)
@@ -1465,7 +1479,11 @@ function eDay(app, bar) {
         ui.editDirty = false; render(); } }, '되돌리기') : null,
       h('button', { class: 'btn primary', disabled: S.readOnly || !ui.editDirty, onclick: async e => {
         e.target.disabled = true; const patch = {};
-        list.forEach(s => { patch[s.id] = {}; PERIODS.forEach(p => patch[s.id][p.k] = ui.editDraft[s.id][p.k] || null); });
+        // 일정 없는 칸을 여기서 학원으로 바꾸면 '확인된 학원' 표시(_ok)를 남긴다. 그대로 둔 학원 칸은 예전 표시를 유지한다.
+        list.forEach(s => { patch[s.id] = {}; PERIODS.forEach(p => { const v = ui.editDraft[s.id][p.k] || null, old = recMark(ui.date, ui.cls, s.id, p.k);
+          patch[s.id][p.k] = v;
+          if (v === '학원' && schedOf(s, ui.date, p.k) !== '학원') patch[s.id][p.k + '_ok'] = old === '학원' ? (markOk(ui.date, s.id, p.k) ? 1 : null) : 1;
+          else patch[s.id][p.k + '_ok'] = null; }); });
         const ok = await guarded(() => saveMarks(ui.date, ui.cls, patch), '저장되었습니다'); if (ok) ui.editDirty = false; render();
       } }, '저장')))));
 }

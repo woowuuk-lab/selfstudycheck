@@ -61,7 +61,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `requests` | `user_id` | `name`, `email`, `requested_at` |
 | `students` | `id`(uuid) | `cls`, `no`, `name`, `sunjin`(선진실 학생 여부), `tonghak`(통학 학생 여부, 선진실과 함께 켜지 않음), `seat`(선진실 자리 이름 예: `B3`, `none`이면 자리 없음, 비면 `SEAT_MAP`의 반·번호 자리), `academy` jsonb `{slots:{"요일(0=일)":["p1","p2"]}, kinds?:{"요일":{"p1":"스카"}}}` (`slots`에 있는 칸이 일정이고, `kinds`에 적힌 칸만 스카·송학·클라, 없으면 학원) (예전 `{days, periods}` 형식은 `normAcademy`가 읽을 때 바꿈) |
 | `leaves` | `id`(uuid) | `sid`→students(삭제 시 같이 삭제), `from_date`, `to_date`(포함), `memo`, `created_by` |
-| `records` | (`date`, `cls`) | `marks` jsonb `{학생id: {p1?, p2?}}`, `updated_at`, `updated_by` |
+| `records` | (`date`, `cls`) | `marks` jsonb `{학생id: {p1?, p2?, p1_ok?}}`, `updated_at`, `updated_by`. `교시_ok`는 자습일지 수정하기(`eDay`)에서 일정 없는 칸을 학원으로 저장했다는 표시로, 결석자 확인에서 "일정 외 학원" 대신 "확인된 학원"(`학원확인`)으로 나온다(`okAcademy`). 칸 값을 바꾸며 `_ok`를 같이 보내지 않으면 `saveMarks`가 지운다 |
 | `notice` | `id`(항상 1, 한 줄만) | `body`(공지 글, 빈 글이면 첫 화면에 안 보임), `updated_at`, `updated_by` |
 | `checks` | (`date`, `sid`, `kind`) | `kind`(`결석`/`학원추가`=일정 외 학원), `checked_by`, `checked_at`. 결석자 확인의 확인 칸. 첫 화면 결석자 확인 타일의 "미확인 N"은 내 반(`myCls()`)의 어제 확인 안 된 학생 수(`myUnconfirmed`) |
 | `memos` | `id`(uuid) | `date`, `cls`(쓸 때 보던 반, 선진실 화면이면 null), `body`, `created_by`, `created_at` |
