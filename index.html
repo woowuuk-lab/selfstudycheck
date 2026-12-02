@@ -710,20 +710,23 @@ document.addEventListener('mouseover', e => {
 // 같은 화면을 다시 그릴 때는 그리기 전 위치를 기억해 두었다가 되돌린다. (다른 화면으로 옮길 때는 fromHash가 맨 위로 올린다)
 const SCROLL_BOXES = '.tablebox, .seatbox, .memo-pop, .rest-pop, .pbox';
 let lastDrawn = '';
+// 마우스를 올리면 붙는 pan-ok 같은 표시는 빼고 칸 종류를 비교한다 (안 빼면 다시 그린 칸과 짝이 안 맞아 스크롤이 맨 위로 간다)
+const boxKey = el => el.className.split(/\s+/).filter(c => c && c !== 'pan-ok' && c !== 'panning').sort().join(' ');
 function render() {
   const app = document.getElementById('app');
   const here = ui.view + '|' + ui.editTab + '|' + S.gate;
   const same = here === lastDrawn;
   const sx = window.scrollX, sy = window.scrollY;
-  const boxes = same ? [...app.querySelectorAll(SCROLL_BOXES)].map(el => ({ cls: el.className, l: el.scrollLeft, t: el.scrollTop })) : [];
+  const boxes = same ? [...app.querySelectorAll(SCROLL_BOXES)].map(el => ({ cls: boxKey(el), pan: el.classList.contains('pan-ok'), l: el.scrollLeft, t: el.scrollTop })) : [];
   draw();
   lastDrawn = here;
   if (!same) return;
   // 같은 종류의 칸끼리 순서대로 맞춰 되돌린다
   const left = boxes.slice();
   app.querySelectorAll(SCROLL_BOXES).forEach(el => {
-    const i = left.findIndex(b => b.cls === el.className); if (i < 0) return;
+    const k = boxKey(el); const i = left.findIndex(b => b.cls === k); if (i < 0) return;
     const b = left.splice(i, 1)[0]; el.scrollLeft = b.l; el.scrollTop = b.t;
+    if (b.pan) el.classList.add('pan-ok');
   });
   if (window.scrollX !== sx || window.scrollY !== sy) window.scrollTo(sx, sy);
 }
