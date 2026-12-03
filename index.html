@@ -6,26 +6,30 @@
 <title>2026 2학년 자습일지</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: 출석부 표지 같은 단정한 헤더 + 한 열짜리 작업 화면, 하단 고정 저장 바 */
+/* Layout: 출석부 표지(칠판 초록, 명조 제목) + 한 열짜리 작업 화면, 하단 고정 저장 바. 꾸밈은 첫 화면 표지에만 */
 :root {
-  --bg: #f3f5f8; --surface: #ffffff; --ink: #1b2433; --muted: #5d6878; --line: #dbe1ea;
-  --accent: #24527a; --accent-ink: #ffffff; --accent-weak: #e3ecf5;
-  --ok: #1d7a4c; --ok-bg: #e2f2e9; --bad: #bf3426; --bad-bg: #fbe6e2;
+  --bg: #eef2f0; --surface: #ffffff; --ink: #18221e; --muted: #5b6862; --line: #d6dfda;
+  --accent: #1f4a3d; --accent-ink: #ffffff; --accent-weak: #e1ece6;
+  --cover: #1f4a3d; --cover-ink: #f1f6f3;
+  --ok: #1d7a4c; --ok-bg: #e2f2e9; --bad: #c0392b; --bad-bg: #fbe4e0;
   --aca: #9a5b00; --aca-bg: #fcefd6; --out: #6345a8; --out-bg: #ede7f9; --sj: #0b6b78; --sj-bg: #dcf0f2;
   --ska: #2f5fb3; --ska-bg: #e2eafa; --etc: #5a6270; --etc-bg: #e8ebf0; --th: #8a3f78; --th-bg: #f6e4f1; --sat: #2f6fd0;
   --font: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --display: "Hahmlet", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
   --r: 10px;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #12161d; --surface: #1a2029; --ink: #e6eaf0; --muted: #9aa5b4; --line: #2c3441;
-  --accent: #7fb0e0; --accent-ink: #0f1a26; --accent-weak: #1e3146;
+  --bg: #0f1714; --surface: #16211d; --ink: #e4ebe7; --muted: #98a8a0; --line: #28362f;
+  --accent: #8fcfb1; --accent-ink: #0d1a15; --accent-weak: #1b3229;
+  --cover: #1b3a30; --cover-ink: #e8f1ec;
   --ok: #62cf96; --ok-bg: #163828; --bad: #f08a7e; --bad-bg: #43201c;
   --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; --th: #e3a3d4; --th-bg: #3a2236; --sat: #8fb4f0; color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --bg: #12161d; --surface: #1a2029; --ink: #e6eaf0; --muted: #9aa5b4; --line: #2c3441;
-  --accent: #7fb0e0; --accent-ink: #0f1a26; --accent-weak: #1e3146;
+  --bg: #0f1714; --surface: #16211d; --ink: #e4ebe7; --muted: #98a8a0; --line: #28362f;
+  --accent: #8fcfb1; --accent-ink: #0d1a15; --accent-weak: #1b3229;
+  --cover: #1b3a30; --cover-ink: #e8f1ec;
   --ok: #62cf96; --ok-bg: #163828; --bad: #f08a7e; --bad-bg: #43201c;
   --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; --th: #e3a3d4; --th-bg: #3a2236; --sat: #8fb4f0; color-scheme: dark; }
 
@@ -42,20 +46,30 @@ button { cursor: pointer; }
 /* header */
 .top { display: flex; align-items: center; gap: 12px; }
 .back { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
-.top h2 { font-size: 20px; font-weight: 700; }
+.top h2 { font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
 
-.cover { background: var(--accent); color: var(--accent-ink); border-radius: 14px; padding: 26px 22px 22px; display: flex; flex-direction: column; gap: 6px; }
-.cover h1 { font-size: clamp(26px, 6vw, 34px); font-weight: 700; letter-spacing: -.01em; }
-.cover .today { font-size: 15px; opacity: .9; }
+/* 첫 화면 표지: 출석부 하드커버처럼 칠판 초록 바탕에 안쪽 박음선 한 줄, 명조 제목 */
+.cover { background: var(--cover); color: var(--cover-ink); border-radius: 6px; padding: 30px 26px 22px; display: flex; flex-direction: column; gap: 6px;
+  box-shadow: inset 0 0 0 7px var(--cover), inset 0 0 0 8px rgba(255,255,255,.3); }
+.cover h1 { font-family: var(--display); font-size: clamp(32px, 8.5vw, 46px); font-weight: 700; line-height: 1.12; letter-spacing: -.02em; }
+.cover h1 .yr { display: block; font-size: .5em; font-weight: 600; letter-spacing: .02em; opacity: .7; }
+.cover .today { font-size: 15px; opacity: .9; margin-top: 12px; }
 
 .summary { display: flex; flex-wrap: wrap; gap: 8px; }
-.menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 520px) { .menu { grid-template-columns: 1fr; } }
+/* 메뉴: 카드 대신 출석부 목차처럼 줄 그은 목록 한 장 */
+.menu { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
 .tile { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 4px; }
 .tile:hover { border-color: var(--accent); }
 .tile .n { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: .06em; }
 .tile b { font-size: 17px; }
 .tile span { font-size: 13px; color: var(--muted); }
+.menu .tile { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 1px; align-items: center;
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: 13px 16px; }
+.menu .tile:last-child { border-bottom: 0; }
+.menu .tile:hover { background: var(--accent-weak); }
+.menu .tile .n { grid-row: 1 / 3; font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: 0; text-align: center; }
+.menu .tile b, .menu .tile > span:not(.n) { grid-column: 2; }
+.menu .tile::after { content: "›"; grid-column: 3; grid-row: 1 / 3; font-size: 22px; color: var(--muted); }
 
 /* controls */
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -282,14 +296,15 @@ html { padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 
 span.avatar { display: inline-block; }
 .me-row .grow { flex: 1; min-width: 0; }
 .clerk-box { display: flex; justify-content: center; }
-.cover .who-btn { margin-left: auto; }
+.cover .who-btn { margin-left: auto; background: none; color: inherit; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; padding: 2px 12px; font-size: 13px; }
 .cover .my-cls { background: rgba(255,255,255,.15); color: inherit; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
+.cover :focus-visible { outline-color: var(--cover-ink); }
 .cover .my-cls option { color: var(--ink); background: var(--surface); }
 .stu-row input[type=number] { width: 64px; }
 .stu-row input[type=text] { flex: 1 1 120px; }
 /* 터치 화면: 손가락으로 누르는 것은 44px 이상 (컴퓨터 화면은 그대로) */
 @media (pointer: coarse) {
-  .back, .btn, .chip, .chip.sm, .tab, .datenav .btn, .board .more, .cover .my-cls {
+  .back, .btn, .chip, .chip.sm, .tab, .datenav .btn, .board .more, .cover .my-cls, .cover .who-btn {
     min-height: 44px; min-width: 44px;
   }
   .back, .btn, .chip, .chip.sm, .board .more { display: inline-flex; align-items: center; justify-content: center; }
@@ -298,7 +313,7 @@ span.avatar { display: inline-block; }
 </head>
 <body>
 <div class="wrap" id="app">
-  <div class="cover"><h1>2026 2학년 자습일지</h1><div class="today">불러오는 중…</div></div>
+  <div class="cover"><h1><span class="yr">2026</span>2학년 자습일지</h1><div class="today">불러오는 중…</div></div>
 </div>
 <div id="bar"></div>
 <div id="toast" class="toast" hidden></div>
@@ -759,7 +774,7 @@ function myName() { return (S.me && S.me.name) || '이름 없는 사용자'; }
 
 // ----- 로그인 전 화면 -----
 function gateCover(app) {
-  app.append(h('div', { class: 'cover' }, h('h1', null, '2026 2학년 자습일지'),
+  app.append(h('div', { class: 'cover' }, h('h1', null, h('span', { class: 'yr' }, '2026'), '2학년 자습일지'),
     h('div', { class: 'today' }, '오늘 ' + fmt(today()))));
 }
 let signInEl = null;
@@ -879,7 +894,7 @@ function classChips(cur, onpick, withAll, withSj) {
 // ----- home -----
 function vHome(app) {
   const t = today(); watchDate(t); watchDate(yesterday(), NOTIFY_DAYS()); // 어제 기록은 결석자 확인 알림에 쓴다
-  app.append(h('div', { class: 'cover' }, h('h1', null, '2026 2학년 자습일지'), h('div', { class: 'today' }, '오늘 ' + fmt(t)),
+  app.append(h('div', { class: 'cover' }, h('h1', null, h('span', { class: 'yr' }, '2026'), '2학년 자습일지'), h('div', { class: 'today' }, '오늘 ' + fmt(t)),
     h('div', { class: 'who' }, avatar(S.me), h('span', null, myName() + ' 선생님'), S.isAdmin ? h('span', { class: 'badge' }, '관리자') : null,
       clsSelect(myCls(), setMyCls, { class: 'my-cls', title: '내 반: 결석자 확인을 열면 이 반이 먼저 나옵니다' }),
       h('button', { class: 'who-btn', onclick: () => S.clerk.signOut() }, '로그아웃'))));
