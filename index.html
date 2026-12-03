@@ -14,7 +14,7 @@
   --accent: #24527a; --accent-ink: #ffffff; --accent-weak: #e3ecf5;
   --ok: #1d7a4c; --ok-bg: #e2f2e9; --bad: #bf3426; --bad-bg: #fbe6e2;
   --aca: #9a5b00; --aca-bg: #fcefd6; --out: #6345a8; --out-bg: #ede7f9; --sj: #0b6b78; --sj-bg: #dcf0f2;
-  --ska: #2f5fb3; --ska-bg: #e2eafa; --etc: #5a6270; --etc-bg: #e8ebf0; --th: #8a3f78; --th-bg: #f6e4f1;
+  --ska: #2f5fb3; --ska-bg: #e2eafa; --etc: #5a6270; --etc-bg: #e8ebf0; --th: #8a3f78; --th-bg: #f6e4f1; --sat: #2f6fd0;
   --font: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --r: 10px;
 }
@@ -22,12 +22,12 @@
   --bg: #12161d; --surface: #1a2029; --ink: #e6eaf0; --muted: #9aa5b4; --line: #2c3441;
   --accent: #7fb0e0; --accent-ink: #0f1a26; --accent-weak: #1e3146;
   --ok: #62cf96; --ok-bg: #163828; --bad: #f08a7e; --bad-bg: #43201c;
-  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; --th: #e3a3d4; --th-bg: #3a2236; color-scheme: dark; } }
+  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; --th: #e3a3d4; --th-bg: #3a2236; --sat: #8fb4f0; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #12161d; --surface: #1a2029; --ink: #e6eaf0; --muted: #9aa5b4; --line: #2c3441;
   --accent: #7fb0e0; --accent-ink: #0f1a26; --accent-weak: #1e3146;
   --ok: #62cf96; --ok-bg: #163828; --bad: #f08a7e; --bad-bg: #43201c;
-  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; --th: #e3a3d4; --th-bg: #3a2236; color-scheme: dark; }
+  --aca: #f0b45c; --aca-bg: #3d2e14; --out: #b8a0f2; --out-bg: #2b2444; --sj: #62c6d2; --sj-bg: #143539; --ska: #8fb4f0; --ska-bg: #1d2b45; --etc: #b4bdca; --etc-bg: #2a313c; --th: #e3a3d4; --th-bg: #3a2236; --sat: #8fb4f0; color-scheme: dark; }
 
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -45,7 +45,6 @@ button { cursor: pointer; }
 .top h2 { font-size: 20px; font-weight: 700; }
 
 .cover { background: var(--accent); color: var(--accent-ink); border-radius: 14px; padding: 26px 22px 22px; display: flex; flex-direction: column; gap: 6px; }
-.cover .eyebrow { font-size: 12px; letter-spacing: .12em; opacity: .8; font-weight: 600; }
 .cover h1 { font-size: clamp(26px, 6vw, 34px); font-weight: 700; letter-spacing: -.01em; }
 .cover .today { font-size: 15px; opacity: .9; }
 
@@ -79,6 +78,12 @@ textarea { width: 100%; box-sizing: border-box; min-height: 110px; resize: verti
 .btn.danger { color: var(--bad); }
 .btn.danger.armed { background: var(--bad); color: var(--surface); border-color: var(--bad); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
+/* 누름 반응: 누르는 동안 살짝 작아진다. 움직임 줄이기 설정이면 하지 않는다 */
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .chip, .back, .tile, .slot-btn, .seg button { transition: transform .12s ease-out; }
+  .btn:active:not(:disabled), .chip:active:not(:disabled), .back:active, .tile:active,
+  .slot-btn:active:not(:disabled), .seg button:active:not(:disabled) { transform: scale(.96); }
+}
 
 /* status */
 .pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -199,7 +204,7 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .datenav { display: flex; gap: 4px; align-items: stretch; }
 .datenav .btn { padding: 0 10px; min-width: 38px; }
 .datenav .dow { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; padding: 0 6px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-weight: 700; }
-.datenav .dow.sun { color: var(--bad); } .datenav .dow.sat { color: #2f6fd0; }
+.datenav .dow.sun { color: var(--bad); } .datenav .dow.sat { color: var(--sat); }
 .ai-row { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .ai-row:first-child { border-top: 0; }
 .ai-row .ai-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
@@ -216,7 +221,7 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .empty { text-align: center; padding: 28px 16px; color: var(--muted); display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .notice { border-radius: 8px; padding: 10px 12px; font-size: 14px; background: var(--aca-bg); color: var(--aca); }
 .notice.info { background: var(--accent-weak); color: var(--ink); }
-.board { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--r); padding: 10px 14px; display: flex; gap: 10px; align-items: flex-start; }
+.board { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; display: flex; gap: 10px; align-items: flex-start; }
 .board .tag { flex: none; font-size: 12px; font-weight: 700; color: var(--accent); padding-top: 2px; white-space: nowrap; }
 .board .body { flex: 1; min-width: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .board .body.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
@@ -251,17 +256,17 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .att-float b { font-size: 12px; }
 /* 메모 창: 작게, 오른쪽 아래 구석. 저장 바 바로 위에 붙는다 */
 .memo-pop { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 8;
-  width: min(270px, calc(100vw - 24px)); box-sizing: border-box; max-height: min(50vh, 380px); overflow-y: auto; padding: 10px; gap: 8px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  width: min(270px, calc(100vw - 24px)); box-sizing: border-box; max-height: min(50vh, 380px); overflow-y: auto; padding: 10px; gap: 8px; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .memo-pop .group-h { font-size: 13px; }
 .memo-pop .field > label { font-size: 11px; }
-.memo-pop textarea { min-height: 52px; font-size: 13px; padding: 6px 8px; }
+.memo-pop textarea { min-height: 52px; font-size: 14px; padding: 6px 8px; }
 .memo-pop .btn { padding: 5px 10px; font-size: 13px; }
 /* 화면이 넓으면 저장 바의 오른쪽 빈 곳까지 내려 맨 아래 구석에 둔다 */
 @media (min-width: 1360px) { /* 저장 바 내용(가운데 760px)과 겹치지 않는 너비 */
   .memo-pop, .memo-fab { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
 .memo-item { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 8px; background: var(--bg); }
-.memo-item .txt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.memo-item .txt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
 .memo-item .meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 9;
   background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 14px; }
@@ -282,11 +287,19 @@ span.avatar { display: inline-block; }
 .cover .my-cls option { color: var(--ink); background: var(--surface); }
 .stu-row input[type=number] { width: 64px; }
 .stu-row input[type=text] { flex: 1 1 120px; }
+/* 터치 화면: 손가락으로 누르는 것은 44px 이상 (컴퓨터 화면은 그대로) */
+@media (pointer: coarse) {
+  .back, .btn, .chip, .chip.sm, .tab, .datenav .btn, .board .more, .cover .my-cls, .seg button {
+    min-height: 44px; min-width: 44px;
+  }
+  .back, .btn, .chip, .chip.sm, .board .more { display: inline-flex; align-items: center; justify-content: center; }
+  .slot-btn { width: 44px; height: 44px; }
+}
 </style>
 </head>
 <body>
 <div class="wrap" id="app">
-  <div class="cover"><div class="eyebrow">2026학년도 · 2학년</div><h1>2026 2학년 자습일지</h1><div class="today">불러오는 중…</div></div>
+  <div class="cover"><h1>2026 2학년 자습일지</h1><div class="today">불러오는 중…</div></div>
 </div>
 <div id="bar"></div>
 <div id="toast" class="toast" hidden></div>
@@ -747,8 +760,8 @@ function myName() { return (S.me && S.me.name) || '이름 없는 사용자'; }
 
 // ----- 로그인 전 화면 -----
 function gateCover(app) {
-  app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~9반'), h('h1', null, '2026 2학년 자습일지'),
-    h('div', { class: 'today tnum' }, '오늘 ' + fmt(today()))));
+  app.append(h('div', { class: 'cover' }, h('h1', null, '2026 2학년 자습일지'),
+    h('div', { class: 'today' }, '오늘 ' + fmt(today()))));
 }
 let signInEl = null;
 function vGate(app) {
@@ -802,7 +815,7 @@ function vAdmin(app) {
   const changed = ui.noticeDraft.trim() !== S.notice.body;
   const saveN = body => guarded(async () => { await API.saveNotice(body); ui.noticeDraft = null; }, body ? '공지사항을 저장했습니다' : '공지사항을 내렸습니다');
   app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '공지사항',
-      S.notice.body && S.notice.updatedAt ? h('span', { class: 'muted tnum', style: 'font-weight:400;font-size:13px' }, new Date(S.notice.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' ' + nameOf(S.notice.updatedBy)) : null),
+      S.notice.body && S.notice.updatedAt ? h('span', { class: 'muted', style: 'font-weight:400;font-size:13px' }, new Date(S.notice.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' ' + nameOf(S.notice.updatedBy)) : null),
     h('div', { class: 'field' }, h('label', { for: 'notice-text' }, '첫 화면 맨 위에 보일 공지 (2줄 정도로 짧게)'),
       h('textarea', { id: 'notice-text', rows: 3, style: 'min-height:72px', placeholder: '예) 12/3(수) 야자2 없음 — 학년 협의회', value: ui.noticeDraft,
         oninput: e => { ui.noticeDraft = e.target.value; const b = document.getElementById('notice-save'); if (b) b.disabled = e.target.value.trim() === S.notice.body; } })),
@@ -814,21 +827,21 @@ function vAdmin(app) {
 
   // 1. 승인 대기
   const reqs = S.requests.filter(r => !S.members[r.id]);
-  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '승인 대기', h('span', { class: 'muted tnum', style: 'font-weight:400' }, reqs.length + '명')),
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '승인 대기', h('span', { class: 'muted', style: 'font-weight:400' }, reqs.length + '명')),
     reqs.length ? h('div', { class: 'list' }, reqs.map(r => h('div', { class: 'item' },
-      h('b', { class: 'grow' }, r.name || '이름 없음', h('div', { class: 'muted tnum', style: 'font-size:13px;font-weight:400' }, r.email + ' · 요청 ' + new Date(r.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))),
+      h('b', { class: 'grow' }, r.name || '이름 없음', h('div', { class: 'muted', style: 'font-size:13px;font-weight:400' }, r.email + ' · 요청 ' + new Date(r.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))),
       h('button', { class: 'btn primary', onclick: () => approve(r) }, '승인'),
       h('button', { class: 'btn danger', onclick: async () => { if (await guarded(() => S.sb.from('requests').delete().eq('user_id', r.id).then(q), '요청을 거절했습니다')) refreshGate(); } }, '거절'))))
       : h('p', { class: 'muted', style: 'margin:0' }, '대기 중인 요청이 없습니다. 선생님이 로그인해서 "접근 요청하기"를 누르면 여기에 나옵니다.')));
 
   // 2. 권한 있는 사람
   const list = Object.values(S.members).sort((a, b) => (a.role === b.role ? 0 : a.role === 'admin' ? -1 : 1) || (a.name || '').localeCompare(b.name || '', 'ko'));
-  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '접근 권한이 있는 사람', h('span', { class: 'muted tnum', style: 'font-weight:400' }, list.length + '명')),
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '접근 권한이 있는 사람', h('span', { class: 'muted', style: 'font-weight:400' }, list.length + '명')),
     h('div', { class: 'list' }, list.map(m => {
       const self = m.user_id === S.me.id; const armed = ui.armed === 'mem:' + m.user_id;
       return h('div', { class: 'item' },
         h('b', { class: 'grow' }, (m.name || m.email || '이름 없음') + (self ? ' (나)' : ''),
-          h('div', { class: 'muted tnum', style: 'font-size:13px;font-weight:400' }, [m.email, m.approved_at ? new Date(m.approved_at).toLocaleDateString('ko-KR') + ' 승인' : ''].filter(Boolean).join(' · '))),
+          h('div', { class: 'muted', style: 'font-size:13px;font-weight:400' }, [m.email, m.approved_at ? new Date(m.approved_at).toLocaleDateString('ko-KR') + ' 승인' : ''].filter(Boolean).join(' · '))),
         clsSelect(Number(m.cls) || 0, c => guarded(async () => { q(await S.sb.from('members').update({ cls: c || null }).eq('user_id', m.user_id)); await loadMembers(); },
           (m.name || m.email || '선생님') + (c ? ' → ' + c + '반' : ' 반 비움')), { 'aria-label': (m.name || m.email || '') + ' 맡은 반' }),
         h('span', { class: 'pill ' + (m.role === 'admin' ? 's-외박' : 's-출석') }, m.role === 'admin' ? '관리자' : '선생님'),
@@ -867,7 +880,7 @@ function classChips(cur, onpick, withAll, withSj) {
 // ----- home -----
 function vHome(app) {
   const t = today(); watchDate(t); watchDate(yesterday(), NOTIFY_DAYS()); // 어제 기록은 결석자 확인 알림에 쓴다
-  app.append(h('div', { class: 'cover' }, h('div', { class: 'eyebrow' }, '2026학년도 · 2학년 · 1~9반'), h('h1', null, '2026 2학년 자습일지'), h('div', { class: 'today tnum' }, '오늘 ' + fmt(t)),
+  app.append(h('div', { class: 'cover' }, h('h1', null, '2026 2학년 자습일지'), h('div', { class: 'today' }, '오늘 ' + fmt(t)),
     h('div', { class: 'who' }, avatar(S.me), h('span', null, myName() + ' 선생님'), S.isAdmin ? h('span', { class: 'badge' }, '관리자') : null,
       clsSelect(myCls(), setMyCls, { class: 'my-cls', title: '내 반: 결석자 확인을 열면 이 반이 먼저 나옵니다' }),
       h('button', { class: 'who-btn', onclick: () => S.clerk.signOut() }, '로그아웃'))));
@@ -990,7 +1003,7 @@ function seatDraggable(el, s) {
 function emptySeat(c, style) {
   const known = S.students.some(x => x.cls === c.cls && x.no === c.no);
   return h('div', { class: 'seat ghost', style, 'data-drop': c.pos, title: '학생을 끌어다 놓을 수 있는 자리입니다' },
-    known ? h('b', null, '빈자리') : h('b', null, c.name), h('span', { class: 'sub tnum' }, known ? c.pos : `${c.cls}반 ${c.no}번`), h('span', { class: 'st' }, known ? '' : '명단에 없음'));
+    known ? h('b', null, '빈자리') : h('b', null, c.name), h('span', { class: 'sub' }, known ? c.pos : `${c.cls}반 ${c.no}번`), h('span', { class: 'st' }, known ? '' : '명단에 없음'));
 }
 
 // 선진실 좌석 배치도: 자리를 누를 때마다 상태가 바뀐다 (선진실 → 결석 → 교실출석 → 선진실, 학원 가는 칸은 학원부터).
@@ -1013,7 +1026,7 @@ function seatMap(app, list, saved, set, label) {
     const next = () => { const i = opts.indexOf(cur); const v = opts[(i + 1) % opts.length]; set(s, k, v === auto ? null : v); };
     return seatDraggable(h('button', { class: 'seat s-' + (cur === '학원' && kind !== '학원' && !okAcademy(s, ui.date, k) ? '학원x' : cur || 'none'), style, disabled: S.readOnly, onclick: next, 'data-drop': pos,
       'aria-label': `${s.cls}반 ${s.no}번 ${s.name} ${plabel} ${label(cur || '미체크')}` },
-      h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, label(cur || '미체크'))), s);
+      h('b', null, s.name), h('span', { class: 'sub' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, label(cur || '미체크'))), s);
   };
   const rowsCss = Array.from({ length: SEAT_ROWS }, (_, i) => SEAT_AISLE_ROWS.includes(i) ? '10px' : 'minmax(58px, auto)').join(' ');
   const grid = h('div', { class: 'seatmap', style: `grid-template-columns:repeat(${SEAT_COLS}, minmax(0, 1fr));grid-template-rows:${rowsCss}` },
@@ -1022,13 +1035,13 @@ function seatMap(app, list, saved, set, label) {
       if (c.label) return h('div', { class: 'seat-door', style }, c.label);
       const s = assign[c.pos];
       if (s && inList.has(s.id)) return seatBtn(s, style, c.pos);
-      if (s) return h('div', { class: 'seat ghost', style, 'data-drop': c.pos, title: '선진실 학생이 아닙니다' }, h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, '선진실 아님'));
+      if (s) return h('div', { class: 'seat ghost', style, 'data-drop': c.pos, title: '선진실 학생이 아닙니다' }, h('b', null, s.name), h('span', { class: 'sub' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, '선진실 아님'));
       return emptySeat(c, style);
     }));
   app.append(h('div', { class: 'seatbox' }, grid));
   app.append(h('p', { class: 'muted', style: 'font-size:13px;margin:0' }, `${plabel} 체크 중 · 자리를 누를 때마다 선진실 → 결석 → 교실출석 → 학원으로 바뀝니다. 학원 일정이 있는 칸은 학원부터 시작하고, 일정에 없는 학원은 붉은색입니다. 외박 학생은 외박 → 선진실 → 교실출석으로 바뀝니다. 이름을 끌어 다른 자리에 놓으면 자리를 옮깁니다(터치는 꾹 누른 뒤 끌기).`));
   const rest = list.filter(s => !used.has(s.id));
-  if (rest.length) app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '배치도에 자리가 없는 선진실 학생', h('span', { class: 'tnum' }, rest.length + '명')),
+  if (rest.length) app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '배치도에 자리가 없는 선진실 학생', h('span', null, rest.length + '명')),
     h('div', { class: 'seatmap seat-rest', 'data-drop': 'none', style: 'grid-template-columns:repeat(auto-fill, minmax(110px, 1fr));min-width:0' }, rest.map(s => seatBtn(s, '', 'none')))));
 }
 
@@ -1038,7 +1051,7 @@ function memoItem(date, m, showCls) {
   const armed = ui.armed === 'memo:' + m.id;
   return h('div', { class: 'memo-item' }, h('div', { class: 'txt' }, m.body),
     h('div', { class: 'meta' }, showCls ? h('span', { class: 'pill s-none', style: 'font-size:11px;padding:0 6px' }, m.cls ? m.cls + '반' : '선진실') : null,
-      h('span', { class: 'tnum', style: 'flex:1' }, (m.by ? nameOf(m.by) + ' · ' : '') + memoTime(m.at)),
+      h('span', { style: 'flex:1' }, (m.by ? nameOf(m.by) + ' · ' : '') + memoTime(m.at)),
       h('button', { class: 'btn danger' + (armed ? ' armed' : ''), style: 'padding:2px 8px;font-size:12px', disabled: S.readOnly, onclick: () => {
         if (!armed) { ui.armed = 'memo:' + m.id; render(); return; }
         ui.armed = ''; guarded(() => API.deleteMemo(date, m.id), '메모를 지웠습니다');
@@ -1058,7 +1071,7 @@ function memoFloat(app, date, cls) {
     if (await guarded(() => API.addMemo(date, cls === SJ ? null : cls, body), where + ' 메모를 저장했습니다')) { delete ui.memoTexts[key]; render(); }
   };
   app.append(h('div', { class: 'panel memo-pop', role: 'dialog', 'aria-label': fmt(date) + ' ' + where + ' 메모' },
-    h('div', { class: 'group-h' }, fmt(date) + ' · ' + where + ' 메모', h('span', { class: 'muted tnum', style: 'font-weight:400;flex:1' }, list.length + '개'),
+    h('div', { class: 'group-h' }, fmt(date) + ' · ' + where + ' 메모', h('span', { class: 'muted', style: 'font-weight:400;flex:1' }, list.length + '개'),
       h('button', { class: 'btn', style: 'padding:4px 10px;font-size:13px', 'aria-expanded': 'true', onclick: () => fold(false) }, '접기')),
     list.length ? h('div', { class: 'list', style: 'gap:6px' }, list.map(m => memoItem(date, m))) : h('p', { class: 'muted', style: 'margin:0;font-size:13px' }, '이 날짜에 ' + where + ' 메모가 없습니다.'),
     h('div', { class: 'field' }, h('label', { for: 'memo-text' }, '새 메모 · 결석자 확인 화면에서도 보입니다'),
@@ -1272,7 +1285,7 @@ function vAbsent(app) {
   const memoGroups = [];
   memos.forEach(m => { const g = memoGroups[memoGroups.length - 1];
     if (g && g.cls === m.cls) g.list.push(m); else memoGroups.push({ cls: m.cls, list: [m] }); });
-  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '반별 메모', h('span', { class: 'tnum muted', style: 'font-weight:400' }, memos.length + '개')),
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '반별 메모', h('span', { class: 'muted', style: 'font-weight:400' }, memos.length + '개')),
     memos.length ? memoGroups.map(g => h('div', { style: 'margin-top:6px' },
       h('div', { style: 'font-size:13px;font-weight:600;margin-bottom:4px' }, (g.cls ? g.cls + '반' : '선진실') + ` (${g.list.length})`),
       h('div', { class: 'list', style: 'gap:6px' }, g.list.map(m => memoItem(ui.absDate, m, false)))))
@@ -1291,9 +1304,9 @@ function vAbsent(app) {
         done ? h('span', null, '확인', by ? h('span', { class: 'muted' }, ' · ' + nameOf(by)) : null) : h('b', { style: 'color:var(--bad)' }, '확인'));
     };
     app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, st === '학원출석' ? h('span', { class: 'pill s-출석' }, '학원 → 출석') : st === '학원추가' ? h('span', { class: 'pill s-학원x' }, '일정 외 학원') : st === '학원확인' ? h('span', { class: 'pill s-학원' }, '확인된 학원') : pill(st),
-        h('span', { class: 'tnum' }, rows.length + '명', checkable ? h('span', { class: 'muted', style: 'font-weight:400' }, left ? ` · 미확인 ${left}명` : ' · 모두 확인') : null)),
+        h('span', null, rows.length + '명', checkable ? h('span', { class: 'muted', style: 'font-weight:400' }, left ? ` · 미확인 ${left}명` : ' · 모두 확인') : null)),
       h('div', { class: 'list' }, rows.map(({ s, ps }) => { const lv = st === '외박' && leaveOn(s.id, ui.absDate);
-        return h('div', { class: 'item' }, h('span', { class: 'tnum muted', style: 'min-width:64px' }, `${s.cls}반 ${s.no}번`), h('b', { class: 'grow' }, s.name),
+        return h('div', { class: 'item' }, h('span', { class: 'muted', style: 'min-width:64px' }, `${s.cls}반 ${s.no}번`), h('b', { class: 'grow' }, s.name),
           h('span', { class: 'muted', style: 'font-size:13px' }, ps.join(' · ')), checkable ? checkBtn(s) : null,
           lv && lv.memo ? h('span', { class: 'muted', style: 'font-size:13px;flex-basis:100%' }, lv.memo) : null); }))));
   });
@@ -1573,13 +1586,13 @@ function sjRoster(app) {
       used.add(s.id);
       return seatDraggable(h('button', { class: 'seat ' + (s.sunjin ? 's-선진실' : 'ghost off'), style, disabled: S.readOnly, 'aria-pressed': String(s.sunjin), onclick: () => toggle(s), 'data-drop': c.pos,
         'aria-label': `${s.cls}반 ${s.no}번 ${s.name} ${s.sunjin ? '선진실 학생 (누르면 뺌)' : '선진실 아님 (누르면 넣음)'}` },
-        h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, s.sunjin ? '선진실' : '빠짐')), s);
+        h('b', null, s.name), h('span', { class: 'sub' }, `${s.cls}반 ${s.no}번`), h('span', { class: 'st' }, s.sunjin ? '선진실' : '빠짐')), s);
     }));
   app.append(h('div', { class: 'seatbox' }, grid));
   // 선진실 학생 명단: 여기서도 반·번호·이름을 고칠 수 있다
   const list = S.students.filter(s => s.sunjin).sort(byNo);
   const rest = list.filter(s => !used.has(s.id));
-  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '선진실 학생', h('span', { class: 'muted tnum', style: 'font-weight:400' }, list.length + '명')),
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '선진실 학생', h('span', { class: 'muted', style: 'font-weight:400' }, list.length + '명')),
     list.length ? h('div', { class: 'list' }, list.map(s => stuRow(s, true))) : h('p', { class: 'muted', style: 'margin:0' }, '선진실 학생이 없습니다. 위 배치도에서 자리를 누르거나, 반 명단에서 선진실을 켜세요.')));
   // 자리가 없는 선진실 학생: 오른쪽 아래에 떠 있다. 끌어서 빈자리에 놓고, 배치도의 학생을 여기로 끌어 놓으면 자리에서 뺀다.
   const fold = open => { ui.restOpen = open; render(); };
@@ -1589,10 +1602,10 @@ function sjRoster(app) {
     return;
   }
   app.append(h('div', { class: 'panel rest-pop', role: 'region', 'aria-label': '자리 없는 선진실 학생', 'data-drop': 'none' },
-    h('div', { class: 'group-h', style: 'font-size:13px' }, '자리 없는 학생', h('span', { class: 'muted tnum', style: 'font-weight:400;flex:1' }, rest.length + '명'),
+    h('div', { class: 'group-h', style: 'font-size:13px' }, '자리 없는 학생', h('span', { class: 'muted', style: 'font-weight:400;flex:1' }, rest.length + '명'),
       h('button', { class: 'btn', style: 'padding:2px 8px;font-size:12px', 'aria-expanded': 'true', onclick: () => fold(false) }, '접기')),
     h('div', { class: 'seat-rest', 'data-drop': 'none' },
-      rest.length ? rest.map(s => seatDraggable(h('div', { class: 'seat s-선진실', 'data-drop': 'none', title: `${s.cls}반 ${s.no}번 ${s.name}` }, h('b', null, s.name), h('span', { class: 'sub tnum' }, `${s.cls}-${s.no}`)), s))
+      rest.length ? rest.map(s => seatDraggable(h('div', { class: 'seat s-선진실', 'data-drop': 'none', title: `${s.cls}반 ${s.no}번 ${s.name}` }, h('b', null, s.name), h('span', { class: 'sub' }, `${s.cls}-${s.no}`)), s))
         : h('span', { class: 'muted', style: 'font-size:12px;grid-column:1 / -1' }, '자리의 학생을 여기로 끌면 자리에서 뺍니다')),
     h('div', { class: 'muted', style: 'font-size:12px' }, '끌어서 빈자리에 놓으세요')));
 }
@@ -1601,7 +1614,7 @@ function sjRoster(app) {
 function eStudents(app) {
   app.append(h('div', { class: 'panel' }, classChips(ui.stuCls, c => { ui.stuCls = c; ui.armed = ''; render(); }, false, true)));
   const list = classStudents(ui.stuCls);
-  const panel = h('div', { class: 'panel' }, h('div', { class: 'group-h' }, `${ui.stuCls}반 명단`, h('span', { class: 'muted tnum', style: 'font-weight:400' }, list.length + '명')));
+  const panel = h('div', { class: 'panel' }, h('div', { class: 'group-h' }, `${ui.stuCls}반 명단`, h('span', { class: 'muted', style: 'font-weight:400' }, list.length + '명')));
   if (list.length) panel.append(h('p', { class: 'muted', style: 'margin:0;font-size:13px' }, '반·번호·이름을 고치고 칸을 벗어나면 바로 저장됩니다. 반을 옮겨도 예전 출결 기록은 그대로 남습니다.'));
   if (!list.length) panel.append(h('p', { class: 'muted', style: 'margin:0' }, '아래 칸에 학생을 입력해 추가하세요.'));
   else panel.append(h('div', { class: 'list' }, list.map(s => stuRow(s, true))));
@@ -1674,7 +1687,7 @@ function aiPanel(app) {
   const opts = S.students.slice().sort(byNo);
   const overlap = r => r.sid && S.leaves.find(l => l.sid === r.sid && l.from <= r.to && r.from <= l.to);
   const chosen = rows.filter(r => r.on && r.sid);
-  const box = h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '등록 전 확인', h('span', { class: 'muted tnum', style: 'font-weight:400' }, `${rows.length}건 찾음 · ${chosen.length}건 선택`)));
+  const box = h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '등록 전 확인', h('span', { class: 'muted', style: 'font-weight:400' }, `${rows.length}건 찾음 · ${chosen.length}건 선택`)));
   if (!rows.length) box.append(h('p', { class: 'muted', style: 'margin:0' }, '외박 학생을 찾지 못했습니다. 내용을 확인하고 다시 분석하거나 아래에서 직접 등록하세요.'));
   box.append(h('div', null, rows.map(r => {
     const ov = overlap(r), src = r.src;
@@ -1715,7 +1728,7 @@ function weekLeaves(app) {
   const title = ui.wkOff === 0 ? '이번 주 외박' : ui.wkOff === 1 ? '다음 주 외박' : ui.wkOff === -1 ? '지난주 외박' : '주간 외박';
   const nStu = new Set(rows.map(x => x.s.id)).size;
   const panel = h('div', { class: 'panel' },
-    h('div', { class: 'group-h' }, title, h('span', { class: 'muted tnum', style: 'font-weight:400' }, `${fmt(mon)} ~ ${fmt(sun)} · ${nStu}명`)),
+    h('div', { class: 'group-h' }, title, h('span', { class: 'muted', style: 'font-weight:400' }, `${fmt(mon)} ~ ${fmt(sun)} · ${nStu}명`)),
     h('div', { class: 'row', style: 'gap:6px;align-items:center' },
       h('button', { class: 'chip sm', onclick: () => { ui.wkOff--; render(); } }, '◀ 이전 주'),
       ui.wkOff ? h('button', { class: 'chip sm', onclick: () => { ui.wkOff = 0; render(); } }, '이번 주') : null,
@@ -1735,7 +1748,7 @@ function weekLeaves(app) {
 
 // 주간 외박 한 줄: 수정(기간·사유)과 두 번 눌러 삭제
 function wkItem({ l, s }, days) {
-  const head = [h('span', { class: 'pill s-외박' }, days(l)), h('span', { class: 'tnum muted' }, s.no + '번')];
+  const head = [h('span', { class: 'pill s-외박' }, days(l)), h('span', { class: 'muted' }, s.no + '번')];
   if (ui.wkEdit === l.id && ui.wkDraft) {
     const d = ui.wkDraft;
     return h('div', { class: 'wk-item' }, head, h('b', { class: 'wk-who' }, s.name), h('span'),
@@ -1752,7 +1765,7 @@ function wkItem({ l, s }, days) {
   }
   const armed = ui.armed === l.id;
   return h('div', { class: 'wk-item' }, head,
-    h('div', { class: 'wk-who' }, h('b', null, s.name), h('div', { class: 'sub tnum' }, (l.from === l.to ? fmt(l.from) : `${fmt(l.from)} ~ ${fmt(l.to)}`) + (l.memo ? ' · ' + l.memo : ''))),
+    h('div', { class: 'wk-who' }, h('b', null, s.name), h('div', { class: 'sub' }, (l.from === l.to ? fmt(l.from) : `${fmt(l.from)} ~ ${fmt(l.to)}`) + (l.memo ? ' · ' + l.memo : ''))),
     h('div', { class: 'acts' }, h('button', { class: 'btn', disabled: S.readOnly, onclick: () => { ui.wkEdit = l.id; ui.wkDraft = { from: l.from, to: l.to, memo: l.memo || '' }; ui.armed = ''; render(); } }, '수정'),
     h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
       if (!armed) { ui.armed = l.id; render(); return; } ui.armed = ''; guarded(() => API.deleteLeave(l.id), '외박을 삭제했습니다'); } }, armed ? '정말 삭제' : '삭제')));
@@ -1770,7 +1783,7 @@ function vLeave(app) {
   const pickBox = list.length ? h('div', { class: 'pick-grid' }, list.map(s => { const ov = overlap(s);
     return h('label', { class: 'pick' + (ui.leaveSel[s.id] ? ' on' : '') },
       h('input', { type: 'checkbox', checked: !!ui.leaveSel[s.id], disabled: S.readOnly, onchange: e => { if (e.target.checked) ui.leaveSel[s.id] = true; else delete ui.leaveSel[s.id]; render(); } }),
-      h('span', { class: 'tnum muted' }, s.no), h('span', { class: 'nm' }, s.name), ov ? h('span', { class: 'pill s-외박', title: '이 기간에 이미 외박이 있습니다' }, '외박') : null); }))
+      h('span', { class: 'muted' }, s.no), h('span', { class: 'nm' }, s.name), ov ? h('span', { class: 'pill s-외박', title: '이 기간에 이미 외박이 있습니다' }, '외박') : null); }))
     : h('span', { class: 'muted' }, '이 반에 학생이 없습니다');
   app.append(h('div', { class: 'panel' },
     classChips(ui.leaveCls, c => { ui.leaveCls = c; ui.leaveSel = {}; render(); }),
@@ -1797,7 +1810,7 @@ function vLeave(app) {
   const past = rows.filter(x => x.l.to < t).sort((a, b) => b.l.from.localeCompare(a.l.from)).slice(0, 30);
   const item = ({ l, s }) => { const armed = ui.armed === l.id; const on = l.from <= t && t <= l.to;
     return h('div', { class: 'item' }, h('span', { class: 'pill ' + (on ? 's-외박' : 's-none') }, on ? '외박 중' : l.to < t ? '지난' : '예정'),
-      h('span', { class: 'grow' }, h('b', null, `${s.cls}반 ${s.no}번 ${s.name}`), h('div', { class: 'muted tnum', style: 'font-size:13px' }, (l.from === l.to ? fmt(l.from) : `${fmt(l.from)} ~ ${fmt(l.to)}`) + (l.memo ? ' · ' + l.memo : ''))),
+      h('span', { class: 'grow' }, h('b', null, `${s.cls}반 ${s.no}번 ${s.name}`), h('div', { class: 'muted', style: 'font-size:13px' }, (l.from === l.to ? fmt(l.from) : `${fmt(l.from)} ~ ${fmt(l.to)}`) + (l.memo ? ' · ' + l.memo : ''))),
       h('button', { class: 'btn danger' + (armed ? ' armed' : ''), disabled: S.readOnly, onclick: () => {
         if (!armed) { ui.armed = l.id; render(); return; } ui.armed = ''; guarded(() => API.deleteLeave(l.id), '외박을 삭제했습니다'); } }, armed ? '정말 삭제' : '삭제'));
   };
