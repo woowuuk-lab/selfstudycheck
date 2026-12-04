@@ -1,4 +1,4 @@
--- 2026 2학년 자습일지 — Supabase 데이터베이스 설정
+-- 2026 자습일지 (1~3학년) — Supabase 데이터베이스 설정
 -- Supabase 대시보드 → SQL Editor에 전체를 붙여넣고 Run 하세요. 여러 번 실행해도 됩니다.
 -- 로그인은 Clerk가 맡고, Supabase는 Clerk 세션 토큰의 sub(사용자 id)로 사람을 구분합니다.
 
@@ -60,6 +60,25 @@ alter table public.students add  constraint students_cls_check check (cls betwee
 alter table public.records  drop constraint if exists records_cls_check;
 alter table public.records  add  constraint records_cls_check  check (cls between 1 and 9);
 
+-- ---------- 학년 (1~3학년이 같은 앱을 쓴다. 학년을 넣기 전의 자료는 모두 2학년) ----------
+alter table public.students add column if not exists grade int not null default 2;
+alter table public.students drop constraint if exists students_grade_check;
+alter table public.students add  constraint students_grade_check check (grade between 1 and 3);
+alter table public.records  add column if not exists grade int not null default 2;
+alter table public.records  drop constraint if exists records_grade_check;
+alter table public.records  add  constraint records_grade_check  check (grade between 1 and 3);
+-- 출결 줄은 (날짜, 학년, 반)마다 하나. 예전 기본 키 (날짜, 반)이면 한 번만 바꾼다.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+    where c.conrelid = 'public.records'::regclass and c.contype = 'p' and a.attname = 'grade'
+  ) then
+    alter table public.records drop constraint if exists records_pkey;
+    alter table public.records add constraint records_pkey primary key (date, grade, cls);
+  end if;
+end $$;
+
 -- ---------- 권한 확인 함수 ----------
 create or replace function public.is_member() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -96,14 +115,32 @@ alter table public.members add column if not exists cls int;
 alter table public.members drop constraint if exists members_cls_check;
 alter table public.members add  constraint members_cls_check check (cls between 1 and 9);
 
--- 선생님이 자기 반을 스스로 정한다 (members는 관리자만 쓸 수 있으므로 이 함수로만 자기 줄의 반을 바꾼다)
-create or replace function public.set_my_class(p_cls int) returns boolean
+-- 맡은 반의 학년 (반과 함께 정한다. 반이 비면 학년도 비운다). 학년을 넣기 전에 정한 반은 모두 2학년 반이다.
+alter table public.members add column if not exists grade int;
+alter table public.members drop constraint if exists members_grade_check;
+alter table public.members add  constraint members_grade_check check (grade between 1 and 3);
+update public.members set grade = 2 where cls is not null and grade is null;
+
+-- 선생님이 자기 반을 스스로 정한다 (members는 관리자만 쓸 수 있으므로 이 함수로만 자기 줄의 학년·반을 바꾼다)
+create or replace function public.set_my_class(p_grade int, p_cls int) returns boolean
 language plpgsql security definer set search_path = public as $$
 begin
-  if p_cls is not null and (p_cls < 1 or p_cls > 9) then return false; end if;
-  update members set cls = p_cls where user_id = auth.jwt() ->> 'sub';
+  if p_cls is null or p_grade is null then
+    update members set grade = null, cls = null where user_id = auth.jwt() ->> 'sub';
+    return found;
+  end if;
+  if p_grade not between 1 and 3 or p_cls not between 1 and 9 then return false; end if;
+  update members set grade = p_grade, cls = p_cls where user_id = auth.jwt() ->> 'sub';
   return found;
 end $$;
+revoke all on function public.set_my_class(int, int) from public, anon;
+grant execute on function public.set_my_class(int, int) to authenticated;
+
+-- 학년을 모르는 예전 화면용: 반만 받으면 2학년 반으로 정한다
+create or replace function public.set_my_class(p_cls int) returns boolean
+language sql security definer set search_path = public as $$
+  select public.set_my_class(case when p_cls is null then null else 2 end, p_cls);
+$$;
 revoke all on function public.set_my_class(int) from public, anon;
 grant execute on function public.set_my_class(int) to authenticated;
 
@@ -185,6 +222,9 @@ create table if not exists public.memos (
   created_at timestamptz not null default now()
 );
 create index if not exists memos_date on public.memos (date);
+alter table public.memos add column if not exists grade int not null default 2; -- 쓸 때 보던 학년
+alter table public.memos drop constraint if exists memos_grade_check;
+alter table public.memos add  constraint memos_grade_check check (grade between 1 and 3);
 alter table public.memos enable row level security;
 grant select, insert, update, delete on public.memos to authenticated;
 revoke all on public.memos from anon;

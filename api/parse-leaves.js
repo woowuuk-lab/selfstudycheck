@@ -33,9 +33,10 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
-const SYSTEM = `너는 고등학교 2학년 야간자율학습 출결 앱에서 외박 안내 글을 정리하는 도우미다.
+// g: 화면에서 보고 있는 학년 (1~3)
+const system = g => `너는 고등학교 ${g}학년 야간자율학습 출결 앱에서 외박 안내 글을 정리하는 도우미다.
 선생님이 붙여넣은 글(메신저 공지, 신청 목록, 표 등)에서 외박하는 학생을 모두 찾아 한 명당 한 줄로 만든다.
-- 반·번호는 "2-3 15", "3반 15번", "20315"(2학년 3반 15번)처럼 여러 모양으로 쓰인다. 학번 5자리는 학년 1자리 + 반 2자리 + 번호 2자리다.
+- 반·번호는 "${g}-3 15", "3반 15번", "${g}0315"(${g}학년 3반 15번)처럼 여러 모양으로 쓰인다. 학번 5자리는 학년 1자리 + 반 2자리 + 번호 2자리다.
 - 날짜는 오늘 날짜를 기준으로 YYYY-MM-DD로 바꾼다. "이번 주 금요일", "11/28(금)~11/30(일)"처럼 쓰인 것도 바꾼다. 하루만 외박이면 시작일과 종료일이 같다.
 - 한 학생이 기간이 다른 외박을 여러 번 하면 기간마다 따로 줄을 만든다.
 - 외박이 아닌 내용(외출, 조퇴, 학원 등)은 넣지 않는다. 외박인지 애매하면 넣고 note에 적는다.
@@ -78,7 +79,7 @@ export async function POST(request) {
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default', // 안전 분류기가 거절하면 서버가 다른 모델로 다시 시도한다
-      system: SYSTEM,
+      system: system([1, 2, 3].includes(Number(body.grade)) ? Number(body.grade) : 2),
       messages: [{ role: 'user', content: `오늘은 ${today} (${dow}요일)입니다.\n\n<붙여넣은_글>\n${text}\n</붙여넣은_글>` }],
     });
     if (response.stop_reason === 'refusal') return json(422, { error: '이 내용은 분석할 수 없습니다. 직접 등록해 주세요.' });

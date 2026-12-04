@@ -54,6 +54,15 @@ button { cursor: pointer; }
 .cover h1 { font-family: var(--display); font-size: clamp(32px, 8.5vw, 46px); font-weight: 700; line-height: 1.12; letter-spacing: -.02em; }
 .cover h1 .yr { display: block; font-size: .5em; font-weight: 600; letter-spacing: .02em; opacity: .7; }
 .cover .today { font-size: 15px; opacity: .9; margin-top: 12px; }
+/* 제목의 "N학년": 눌러서 학년을 바꾼다. 점선 밑줄과 ▾로 누를 수 있다는 것을 보여 준다 */
+.cover .grade-btn { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; border-bottom: 2px dashed rgba(255,255,255,.45); border-radius: 0; padding: 0 .04em; }
+.cover .grade-btn:hover { border-bottom-color: var(--cover-ink); }
+.cover .grade-btn .caret { display: inline-block; font-size: .42em; margin-left: .2em; vertical-align: .35em; opacity: .8; }
+.cover .grade-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
+.cover .grade-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.cover .grade-pick button { background: rgba(255,255,255,.12); color: inherit; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; padding: 6px 18px; font-size: 15px; font-weight: 600; }
+.cover .grade-pick button:hover { background: rgba(255,255,255,.22); }
+.cover .grade-pick button[aria-pressed="true"] { background: var(--cover-ink); color: var(--cover); border-color: var(--cover-ink); }
 
 .summary { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 메뉴: 카드 대신 출석부 목차처럼 줄 그은 목록 한 장 */
@@ -299,12 +308,12 @@ span.avatar { display: inline-block; }
 .cover .who-btn { margin-left: auto; background: none; color: inherit; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; padding: 2px 12px; font-size: 13px; }
 .cover .my-cls { background: rgba(255,255,255,.15); color: inherit; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
 .cover :focus-visible { outline-color: var(--cover-ink); }
-.cover .my-cls option { color: var(--ink); background: var(--surface); }
+.cover .my-cls option, .cover .my-cls optgroup { color: var(--ink); background: var(--surface); }
 .stu-row input[type=number] { width: 64px; }
 .stu-row input[type=text] { flex: 1 1 120px; }
 /* 터치 화면: 손가락으로 누르는 것은 44px 이상 (컴퓨터 화면은 그대로) */
 @media (pointer: coarse) {
-  .back, .btn, .chip, .chip.sm, .tab, .datenav .btn, .board .more, .cover .my-cls, .cover .who-btn {
+  .back, .btn, .chip, .chip.sm, .tab, .datenav .btn, .board .more, .cover .my-cls, .cover .who-btn, .cover .grade-pick button {
     min-height: 44px; min-width: 44px;
   }
   .back, .btn, .chip, .chip.sm, .board .more { display: inline-flex; align-items: center; justify-content: center; }
@@ -323,6 +332,8 @@ span.avatar { display: inline-block; }
 <script>
 (() => {
 const CLASSES = [1,2,3,4,5,6,7,8,9];
+const GRADES = [1, 2, 3]; // 같은 앱을 1~3학년이 쓴다. 지금 보는 학년은 S.grade (이 기기에 기억)
+const savedGrade = Number(localStorage.getItem('grade'));
 // 교시. 평일은 야자1·2, 토요일은 오전1·2가, 일요일은 오후1·2가 앞에 더 있다. short는 좁은 칸(학원 일정표)에 쓰는 이름.
 const ALL_PERIODS = [
   { k: 'a1', label: '오전1', short: '전1' }, { k: 'a2', label: '오전2', short: '전2' },
@@ -368,7 +379,10 @@ const DOW = ['일','월','화','수','목','금','토'];
 const CFG = window.APP_CONFIG || {};
 const S = {
   sb: null, clerk: null, ready: false, offline: false, readOnly: false, setupError: '',
-  students: [], leaves: [],
+  grade: GRADES.includes(savedGrade) ? savedGrade : 0, // 지금 보는 학년. 0이면 로그인 뒤 내 반 학년(없으면 2학년)으로 정한다
+  noGrade: false, // DB에 학년 열이 아직 없으면(schema.sql을 다시 실행하지 않음) 2학년으로만 쓴다
+  students: [], // 지금 학년 학생만
+  leaves: [],   // 모든 학년 (학생 id로 찾으므로 다른 학년 외박은 화면에 나오지 않는다)
   recs: {}, // recs[date][cls] = {marks:{sid:{p1,p2}}, updatedAt(ms), updatedBy(사용자 id)}
   recDates: {}, // date -> {loaded}
   // 로그인·권한
@@ -385,6 +399,7 @@ const ui = {
   editTab: 'day', stuCls: 1, acaCls: 1, leaveCls: 1, leaveSel: {}, wkCls: 0, wkOff: 0, wkEdit: '', wkDraft: null, leaveFrom: today(), leaveTo: today(), leaveMemo: '',
   statFrom: monthRange(0)[0], statTo: monthRange(0)[1], statCls: 0, statAll: false, stats: null,
   draft: null, draftKey: '', dirty: false, sjView: 'seat', sjPeriod: 'p1', prFrom: today(), prCls: 0, aiText: '', aiBusy: false, aiRows: null, armed: '', bulk: '', editDraft: null, editKey: '', editDirty: false,
+  gradeOpen: false, // 첫 화면 제목에서 학년 고르기를 펼쳤는지
   noticeOpen: false, noticeDraft: null, // 첫 화면 공지 펼침 여부, 관리자 모드의 공지 입력 중 내용
   memoTexts: {}, // 입력 중인 메모: memoTexts['날짜_반'] (반별로 따로). ui.memoText로 지금 날짜·반 것을 읽고 쓴다
   memoOpen: localStorage.getItem('memoFolded') !== '1', // 체크 화면 메모 창: 기본은 펼침, 접으면 이 기기에서 기억한다
@@ -472,14 +487,25 @@ document.addEventListener('focusout', () => { if (renderPending) { renderPending
 
 // ---------- Supabase 읽기 ----------
 function q(res) { if (res.error) throw res.error; return res.data; }
+// 학생·출결·메모는 지금 학년(S.grade) 것만 읽고 쓴다.
+// schema.sql을 아직 다시 실행하지 않아 grade 열이 없으면 조건 없이 읽는다(그때 자료는 모두 2학년).
+const inGrade = qb => S.noGrade ? qb : qb.eq('grade', S.grade);
+const gradeCol = () => S.noGrade ? {} : { grade: S.grade };
+async function gsel(make) {
+  let res = await make(inGrade);
+  if (!S.noGrade && res.error && /grade/.test(res.error.message || '')) { S.noGrade = true; S.grade = 2; res = await make(inGrade); }
+  return res;
+}
 async function loadStudents() {
   // schema.sql을 아직 다시 실행하지 않아 나중에 더한 열이 없으면 그 열을 빼고 다시 읽는다
   let cols = ['id', 'cls', 'no', 'name', 'academy', 'sunjin', 'seat', 'tonghak'], res;
+  const grade = S.grade;
   for (;;) {
-    res = await S.sb.from('students').select(cols.join(', '));
+    res = await gsel(g => g(S.sb.from('students').select(cols.join(', '))));
     const miss = res.error && ['tonghak', 'seat', 'sunjin'].find(c => cols.includes(c) && new RegExp(c).test(res.error.message || ''));
     if (!miss) break; cols = cols.filter(c => c !== miss);
   }
+  if (staleGrade(grade)) return;
   S.students = q(res).map(v => ({ id: v.id, cls: Number(v.cls) || 0, no: Number(v.no) || 0, name: String(v.name || ''), academy: normAcademy(v.academy), sunjin: !!v.sunjin, seat: v.seat || '', tonghak: !!v.tonghak }));
 }
 // 학원 일정: {slots: {"요일(0=일)": ["p1","p2"]}, kinds?: {"요일": {"p1": "스카"}}}. 예전 형식 {days, periods}도 읽어서 바꾼다.
@@ -500,14 +526,18 @@ async function loadLeaves() {
   S.leaves = rows.map(v => ({ id: v.id, sid: v.sid, from: v.from_date, to: v.to_date, memo: String(v.memo || '') }));
 }
 async function loadRecords(date) {
-  const rows = q(await S.sb.from('records').select('date, cls, marks, updated_at, updated_by').eq('date', date));
+  const grade = S.grade;
+  const rows = q(await gsel(g => g(S.sb.from('records').select('date, cls, marks, updated_at, updated_by').eq('date', date))));
+  if (staleGrade(grade)) return;
   const byCls = {};
   rows.forEach(v => { byCls[v.cls] = { marks: v.marks || {}, updatedAt: Date.parse(v.updated_at), updatedBy: v.updated_by }; });
   S.recs[date] = byCls;
   S.recDates[date] = { loaded: true };
 }
 async function loadMemos(date) {
-  const res = await S.sb.from('memos').select('id, cls, body, created_by, created_at').eq('date', date).order('created_at');
+  const grade = S.grade;
+  const res = await gsel(g => g(S.sb.from('memos').select('id, cls, body, created_by, created_at').eq('date', date).order('created_at')));
+  if (staleGrade(grade)) return;
   if (res.error) { console.error(res.error); return; } // schema.sql을 아직 다시 실행하지 않았으면 메모 없이 넘어간다
   S.memos[date] = res.data.map(v => ({ id: v.id, cls: v.cls, body: String(v.body || ''), by: v.created_by, at: Date.parse(v.created_at) }));
 }
@@ -535,8 +565,11 @@ async function loadNotice() {
   S.notice = { body: String((v && v.body) || ''), updatedAt: v ? Date.parse(v.updated_at) : 0, updatedBy: (v && v.updated_by) || null };
 }
 async function loadMembers() {
-  let res = await S.sb.from('members').select('user_id, name, email, role, approved_at, approved_by, cls');
-  if (res.error && /cls/.test(res.error.message || '')) res = await S.sb.from('members').select('user_id, name, email, role, approved_at, approved_by'); // schema.sql을 아직 다시 실행하지 않은 경우
+  // schema.sql을 아직 다시 실행하지 않아 학년·반 열이 없으면 그 열을 빼고 읽는다
+  const base = 'user_id, name, email, role, approved_at, approved_by';
+  let res = await S.sb.from('members').select(base + ', cls, grade');
+  if (res.error && /grade/.test(res.error.message || '')) res = await S.sb.from('members').select(base + ', cls');
+  if (res.error && /cls/.test(res.error.message || '')) res = await S.sb.from('members').select(base);
   const rows = q(res);
   const m = {}; rows.forEach(v => { m[v.user_id] = v; }); S.members = m;
 }
@@ -546,12 +579,21 @@ async function loadRequests() {
   S.myReq = S.requests.find(r => r.id === S.me.id) || null;
 }
 
-// 내가 맡은 반 (없으면 0 = 전체)
-function myCls() { const m = S.me && S.members[S.me.id]; return (m && Number(m.cls)) || 0; }
-const setMyCls = c => guarded(async () => { if (!q(await S.sb.rpc('set_my_class', { p_cls: c || null }))) throw new Error('반을 저장하지 못했습니다'); await loadMembers(); },
-  c ? c + '반을 내 반으로 정했습니다' : '내 반을 비웠습니다');
-const clsSelect = (cur, onpick, attrs) => h('select', Object.assign({ 'aria-label': '맡은 반', disabled: S.readOnly, onchange: e => onpick(Number(e.target.value)) }, attrs || {}),
-  h('option', { value: 0, selected: !cur }, '반 없음'), CLASSES.map(c => h('option', { value: c, selected: c === cur }, c + '반')));
+// 선생님이 맡은 학년·반. 반이 없으면 {g:0, c:0}. 학년을 넣기 전에 정한 반은 2학년 반이다.
+function memberCls(m) { const c = (m && Number(m.cls)) || 0; return { g: c ? (Number(m.grade) || 2) : 0, c }; }
+// 지금 보는 학년에서 내가 맡은 반 (다른 학년 반이거나 없으면 0 = 전체)
+function myCls() { const { g, c } = memberCls(S.me && S.members[S.me.id]); return g === S.grade ? c : 0; }
+const gcLabel = (g, c) => c ? `${g}학년 ${c}반` : '반 없음';
+const setMyCls = (g, c) => guarded(async () => {
+  const res = S.noGrade ? await S.sb.rpc('set_my_class', { p_cls: c || null }) : await S.sb.rpc('set_my_class', { p_grade: c ? g : null, p_cls: c || null });
+  if (!q(res)) throw new Error('반을 저장하지 못했습니다'); await loadMembers();
+}, c ? gcLabel(g, c) + '을 내 반으로 정했습니다' : '내 반을 비웠습니다');
+// 맡은 반 고르기: 학년마다 묶어서 1학년 1반 ~ 3학년 9반. onpick(학년, 반), 반 없음은 (0, 0)
+const clsSelect = (cur, onpick, attrs) => h('select', Object.assign({ 'aria-label': '맡은 반', disabled: S.readOnly,
+    onchange: e => { const [g, c] = e.target.value.split('-').map(Number); onpick(g, c); } }, attrs || {}),
+  h('option', { value: '0-0', selected: !cur.c }, '반 없음'),
+  (S.noGrade ? [2] : GRADES).map(g => h('optgroup', { label: g + '학년' },
+    CLASSES.map(c => h('option', { value: g + '-' + c, selected: g === cur.g && c === cur.c }, gcLabel(g, c))))));
 
 function nameOf(id) {
   if (!id) return '';
@@ -570,7 +612,11 @@ async function refreshGate() {
     startRealtime(); // 승인 대기 중에도 승인되는 순간 화면이 열리도록
     const mine = S.members[S.me.id];
     S.isAdmin = !!(mine && mine.role === 'admin');
-    if (mine) { S.gate = 'ok'; if (!S.dataStarted) await startData(); }
+    if (mine) {
+      S.gate = 'ok';
+      if (!S.grade) S.grade = memberCls(mine).g || 2; // 이 기기에서 학년을 고른 적이 없으면 내 반 학년으로 시작
+      if (!S.dataStarted) await startData();
+    }
     else { S.gate = 'pending'; S.hasAdmin = !!q(await S.sb.rpc('has_admin')); }
     S.offline = false;
   } catch (e) {
@@ -606,6 +652,25 @@ async function startData() {
   catch (e) { console.error(e); S.offline = true; }
   clearTimeout(timer);
 }
+
+// 학년 바꾸기: 그 학년 학생·기록·메모를 새로 읽는다. 외박·공지·선생님 목록은 학년과 상관없이 그대로 둔다.
+async function setGrade(g) {
+  ui.gradeOpen = false;
+  if (g === S.grade) { render(); return; }
+  if (S.noGrade) { toast('학년을 나누려면 먼저 supabase/schema.sql을 다시 실행해야 합니다'); render(); return; }
+  S.grade = g; localStorage.setItem('grade', String(g)); document.title = appTitle();
+  S.ready = false; S.students = []; S.recs = {}; S.recDates = {}; S.memos = {}; S.checks = {};
+  // 다른 학년 반에 쓰던 체크·수정·메모 입력은 버린다
+  Object.assign(ui, { stats: null, draft: null, draftKey: '', dirty: false, editDraft: null, editKey: '', editDirty: false, aiRows: null, memoTexts: {}, absClsSet: false, editClsSet: false, armed: '' });
+  const t = today(); S.recDates[t] = { loaded: false }; // 아래에서 읽으므로 다시 그릴 때 watchDate가 또 읽지 않게
+  render();
+  try { await Promise.all([loadStudents(), loadRecords(t), loadMemos(t), loadChecks(t).catch(() => {})]); if (g === S.grade) { S.ready = true; S.offline = false; } }
+  catch (e) { console.error(e); S.offline = true; }
+  render();
+}
+// 읽는 동안 학년을 바꿨으면 그 결과는 버린다
+const staleGrade = g => !S.noGrade && g !== S.grade;
+const appTitle = () => `2026 ${S.grade || 2}학년 자습일지`;
 
 function loadScript(src, attrs) {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous'; Object.entries(attrs || {}).forEach(([k, v]) => s.setAttribute(k, v)); s.onload = res; s.onerror = () => rej(new Error('불러오기 실패: ' + src)); document.head.append(s); });
@@ -658,11 +723,11 @@ async function guarded(fn, okMsg) {
 const API = {
   updateStudent: (id, patch) => S.sb.from('students').update(patch).eq('id', id).then(q).then(loadStudents),
   deleteStudent: id => S.sb.from('students').delete().eq('id', id).then(q).then(() => Promise.all([loadStudents(), loadLeaves()])),
-  addStudents: rows => S.sb.from('students').insert(rows).then(q).then(loadStudents),
+  addStudents: rows => S.sb.from('students').insert(rows.map(r => Object.assign({}, r, gradeCol()))).then(q).then(loadStudents),
   addLeaves: ls => S.sb.from('leaves').insert(ls.map(l => ({ sid: l.sid, from_date: l.from, to_date: l.to, memo: l.memo }))).then(q).then(loadLeaves),
   updateLeave: (id, l) => S.sb.from('leaves').update({ from_date: l.from, to_date: l.to, memo: l.memo }).eq('id', id).then(q).then(loadLeaves),
   deleteLeave: id => S.sb.from('leaves').delete().eq('id', id).then(q).then(loadLeaves),
-  addMemo: (date, cls, body) => S.sb.from('memos').insert({ date, cls, body, created_by: S.me.id }).then(q).then(() => loadMemos(date)),
+  addMemo: (date, cls, body) => S.sb.from('memos').insert(Object.assign({ date, cls, body, created_by: S.me.id }, gradeCol())).then(q).then(() => loadMemos(date)),
   deleteMemo: (date, id) => S.sb.from('memos').delete().eq('id', id).then(q).then(() => loadMemos(date)),
   setCheck: (date, sid, kind, on) => (on ? S.sb.from('checks').upsert({ date, sid, kind, checked_by: S.me.id, checked_at: new Date().toISOString() })
     : S.sb.from('checks').delete().eq('date', date).eq('sid', sid).eq('kind', kind)).then(q).then(() => loadChecks(date)),
@@ -672,7 +737,7 @@ const API = {
 // patch: {sid: {p1, p2}} — 날짜·반 한 줄에서 patch에 있는 칸만 바꿔 저장
 async function saveMarks(date, cls, patch) {
   // 다른 선생님이 방금 저장한 칸을 덮어쓰지 않도록 서버의 최신 줄 위에 합친다
-  const fresh = q(await S.sb.from('records').select('marks').eq('date', date).eq('cls', cls).maybeSingle());
+  const fresh = q(await inGrade(S.sb.from('records').select('marks').eq('date', date).eq('cls', cls)).maybeSingle());
   const marks = JSON.parse(JSON.stringify((fresh && fresh.marks) || {}));
   for (const [sid, ps] of Object.entries(patch)) {
     marks[sid] = Object.assign({}, marks[sid] || {});
@@ -681,7 +746,7 @@ async function saveMarks(date, cls, patch) {
       if (!p.endsWith('_ok') && !((p + '_ok') in ps)) delete marks[sid][p + '_ok']; }
     if (!Object.keys(marks[sid]).length) delete marks[sid];
   }
-  q(await S.sb.from('records').upsert({ date, cls, marks, updated_at: new Date().toISOString(), updated_by: S.me.id }));
+  q(await S.sb.from('records').upsert(Object.assign({ date, cls, marks, updated_at: new Date().toISOString(), updated_by: S.me.id }, gradeCol())));
   await loadRecords(date);
 }
 
@@ -760,6 +825,7 @@ function render() {
 function draw() {
   const app = document.getElementById('app'); const bar = document.getElementById('bar');
   app.replaceChildren(); bar.replaceChildren();
+  document.title = appTitle();
   if (S.setupError) { gateCover(app); app.append(h('div', { class: 'notice' }, S.setupError)); return; }
   if (S.gate !== 'ok') { vGate(app); return; }
   let v = ui.view;
@@ -774,7 +840,7 @@ function myName() { return (S.me && S.me.name) || '이름 없는 사용자'; }
 
 // ----- 로그인 전 화면 -----
 function gateCover(app) {
-  app.append(h('div', { class: 'cover' }, h('h1', null, h('span', { class: 'yr' }, '2026'), '2학년 자습일지'),
+  app.append(h('div', { class: 'cover' }, h('h1', null, h('span', { class: 'yr' }, '2026'), (S.grade || 2) + '학년 자습일지'),
     h('div', { class: 'today' }, '오늘 ' + fmt(today()))));
 }
 let signInEl = null;
@@ -856,8 +922,9 @@ function vAdmin(app) {
       return h('div', { class: 'item' },
         h('b', { class: 'grow' }, (m.name || m.email || '이름 없음') + (self ? ' (나)' : ''),
           h('div', { class: 'muted', style: 'font-size:13px;font-weight:400' }, [m.email, m.approved_at ? new Date(m.approved_at).toLocaleDateString('ko-KR') + ' 승인' : ''].filter(Boolean).join(' · '))),
-        clsSelect(Number(m.cls) || 0, c => guarded(async () => { q(await S.sb.from('members').update({ cls: c || null }).eq('user_id', m.user_id)); await loadMembers(); },
-          (m.name || m.email || '선생님') + (c ? ' → ' + c + '반' : ' 반 비움')), { 'aria-label': (m.name || m.email || '') + ' 맡은 반' }),
+        clsSelect(memberCls(m), (g, c) => guarded(async () => {
+          q(await S.sb.from('members').update(Object.assign({ cls: c || null }, S.noGrade ? {} : { grade: c ? g : null })).eq('user_id', m.user_id)); await loadMembers(); },
+          (m.name || m.email || '선생님') + (c ? ' → ' + gcLabel(g, c) : ' 반 비움')), { 'aria-label': (m.name || m.email || '') + ' 맡은 반' }),
         h('span', { class: 'pill ' + (m.role === 'admin' ? 's-외박' : 's-출석') }, m.role === 'admin' ? '관리자' : '선생님'),
         // 관리자는 한 명뿐이고 바꿀 수 없다(DB 트리거가 막음). 관리자 줄에는 버튼을 두지 않는다.
         self || m.role === 'admin' ? null : h('button', { class: 'btn danger' + (armed ? ' armed' : ''), onclick: async () => {
@@ -894,9 +961,14 @@ function classChips(cur, onpick, withAll, withSj) {
 // ----- home -----
 function vHome(app) {
   const t = today(); watchDate(t); watchDate(yesterday(), NOTIFY_DAYS()); // 어제 기록은 결석자 확인 알림에 쓴다
-  app.append(h('div', { class: 'cover' }, h('h1', null, h('span', { class: 'yr' }, '2026'), '2학년 자습일지'), h('div', { class: 'today' }, '오늘 ' + fmt(t)),
+  // 제목의 "N학년"을 누르면 바로 아래에 학년 고르기가 펼쳐진다
+  const gradeBtn = h('button', { class: 'grade-btn', 'aria-expanded': String(ui.gradeOpen), 'aria-controls': 'grade-pick', title: '다른 학년 고르기',
+    onclick: () => { ui.gradeOpen = !ui.gradeOpen; render(); } }, S.grade + '학년', h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+  const gradePick = ui.gradeOpen ? h('div', { class: 'grade-pick', id: 'grade-pick', role: 'group', 'aria-label': '학년 고르기' },
+    GRADES.map(g => h('button', { 'aria-pressed': String(g === S.grade), onclick: () => setGrade(g) }, g + '학년'))) : null;
+  app.append(h('div', { class: 'cover' }, h('h1', null, h('span', { class: 'yr' }, '2026'), gradeBtn, ' 자습일지'), gradePick, h('div', { class: 'today' }, '오늘 ' + fmt(t)),
     h('div', { class: 'who' }, avatar(S.me), h('span', null, myName() + ' 선생님'), S.isAdmin ? h('span', { class: 'badge' }, '관리자') : null,
-      clsSelect(myCls(), setMyCls, { class: 'my-cls', title: '내 반: 결석자 확인을 열면 이 반이 먼저 나옵니다' }),
+      clsSelect(memberCls(S.members[S.me.id]), setMyCls, { class: 'my-cls', title: '내 반: 결석자 확인을 열면 이 반이 먼저 나옵니다' }),
       h('button', { class: 'who-btn', onclick: () => S.clerk.signOut() }, '로그아웃'))));
   // 공지사항: 제목 칸 바로 아래에 2줄까지만 보이고, 길면 "더 보기"로 펼친다
   const nb = S.notice.body;
@@ -924,7 +996,7 @@ function vHome(app) {
   ];
   // 결석자 확인: 내 반에서 어제 확인하지 않은 결석·일정 외 학원 학생 수를 알림으로 붙인다
   const unconf = myUnconfirmed();
-  const badge = v => v === 'absent' && unconf ? h('span', { class: 'pill s-결석', style: 'margin-left:8px', title: `${myCls()}반 어제 확인하지 않은 결석·일정 외 학원 학생` }, `미확인 ${unconf}`) : null;
+  const badge = v => v === 'absent' && unconf ? h('span', { class: 'pill s-결석', style: 'margin-left:8px', title: `${S.grade}학년 ${myCls()}반 어제 확인하지 않은 결석·일정 외 학원 학생` }, `미확인 ${unconf}`) : null;
   app.append(h('div', { class: 'menu' }, tiles.map(([v, t1, t2], i) => h('button', { class: 'tile', onclick: () => go(v) }, h('span', { class: 'n' }, String(i + 1)), h('b', null, t1, badge(v)), h('span', null, t2)))));
   if (S.isAdmin) {
     const waiting = S.requests.filter(r => !S.members[r.id]).length;
@@ -943,7 +1015,7 @@ function seatAssign() {
   const byPos = {}, placed = new Set();
   const posSet = new Set(SEAT_MAP.filter(c => !c.label).map(c => c.pos));
   S.students.forEach(s => { if (posSet.has(s.seat) && !byPos[s.seat]) { byPos[s.seat] = s; placed.add(s.id); } });
-  SEAT_MAP.forEach(c => {
+  if (S.grade === 2) SEAT_MAP.forEach(c => { // 엑셀 배치도의 학번은 2학년 학생이다. 다른 학년은 끌어다 놓은 자리만 쓴다.
     if (c.label || byPos[c.pos]) return;
     const s = S.students.find(x => x.cls === c.cls && x.no === c.no);
     if (s && !placed.has(s.id) && !s.seat) { byPos[c.pos] = s; placed.add(s.id); }
@@ -1015,7 +1087,7 @@ function seatDraggable(el, s) {
 }
 // 비어 있는 자리 칸: 엑셀 배치도의 학생이 명단에 없으면 그 이름을, 다른 자리로 옮겨 갔으면 빈자리로 보여 준다
 function emptySeat(c, style) {
-  const known = S.students.some(x => x.cls === c.cls && x.no === c.no);
+  const known = S.grade !== 2 || S.students.some(x => x.cls === c.cls && x.no === c.no); // 다른 학년은 모두 빈자리
   return h('div', { class: 'seat ghost', style, 'data-drop': c.pos, title: '학생을 끌어다 놓을 수 있는 자리입니다' },
     known ? h('b', null, '빈자리') : h('b', null, c.name), h('span', { class: 'sub' }, known ? c.pos : `${c.cls}반 ${c.no}번`), h('span', { class: 'st' }, known ? '' : '명단에 없음'));
 }
@@ -1291,7 +1363,7 @@ function vAbsent(app) {
   const mine = myCls();
   const pool = ui.absCls ? classStudents(ui.absCls) : S.students.slice().sort((a, b) => ((b.cls === mine) - (a.cls === mine)) || byNo(a, b)); // 전체에서는 내 반이 먼저
   const { groups, unchecked } = absentGroups(ui.absDate, pool);
-  app.append(h('div', null, h('b', null, `${ui.absCls ? ui.absCls + '반' : '2학년 전체'} · ${fmt(ui.absDate)}`)));
+  app.append(h('div', null, h('b', null, `${ui.absCls ? ui.absCls + '반' : S.grade + '학년 전체'} · ${fmt(ui.absDate)}`)));
   // 그날의 메모: 반을 고르면 그 반 메모와 선진실 메모, 전체면 모든 반 메모를 반 순서로 보여 준다
   const memos = (S.memos[ui.absDate] || []).filter(m => !ui.absCls || !m.cls || m.cls === ui.absCls)
     .slice().sort((a, b) => ((a.cls || 99) - (b.cls || 99)) || (a.at - b.at));
@@ -1335,18 +1407,19 @@ let statsRev = 0; // 기록이 바뀌면 올려서 다시 읽게 한다
 async function loadStatRows(from, to) {
   const rows = [], N = 1000; // Supabase는 한 번에 1000줄까지 준다
   for (let i = 0; ; i += N) {
-    const part = q(await S.sb.from('records').select('date, cls, marks').gte('date', from).lte('date', to).order('date').order('cls').range(i, i + N - 1));
+    const part = q(await gsel(g => g(S.sb.from('records').select('date, cls, marks').gte('date', from).lte('date', to)).order('date').order('cls').range(i, i + N - 1)));
     rows.push(...part); if (part.length < N) return rows;
   }
 }
 function watchStats() {
-  const key = ui.statFrom + '|' + ui.statTo + '|' + statsRev;
+  const key = ui.statFrom + '|' + ui.statTo + '|' + statsRev + '|' + S.grade;
   if (ui.stats && ui.stats.key === key) return;
   const sameRange = ui.stats && ui.stats.key.split('|').slice(0, 2).join('|') === ui.statFrom + '|' + ui.statTo;
   ui.stats = { key, loading: true, rows: sameRange ? ui.stats.rows : null }; // 같은 기간을 다시 읽을 때는 이전 결과를 보여 둔다
+  const mine = () => ui.stats && ui.stats.key === key; // 읽는 동안 기간·학년을 바꿨으면 결과를 버린다
   loadStatRows(ui.statFrom, ui.statTo)
-    .then(rows => { if (ui.stats.key === key) ui.stats = { key, loading: false, rows }; })
-    .catch(e => { console.error(e); if (ui.stats.key === key) ui.stats = { key, loading: false, rows: null, error: true }; })
+    .then(rows => { if (mine()) ui.stats = { key, loading: false, rows }; })
+    .catch(e => { console.error(e); if (mine()) ui.stats = { key, loading: false, rows: null, error: true }; })
     .finally(scheduleRender);
 }
 function shortDate(s) { const d = parse(s); return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; }
@@ -1399,7 +1472,7 @@ function vPrint(app) {
   const groups = printGroups(dates);
   const sheets = [];
   if (ui.prCls === SJ) { const list = S.students.filter(s => s.sunjin).sort(byNo); if (list.length) sheets.push(printSheet('선진실', list, groups, true)); }
-  else (ui.prCls ? [ui.prCls] : CLASSES).forEach(c => { const list = classStudents(c); if (list.length) sheets.push(printSheet('2-' + c + '반', list, groups, false)); });
+  else (ui.prCls ? [ui.prCls] : CLASSES).forEach(c => { const list = classStudents(c); if (list.length) sheets.push(printSheet(S.grade + '-' + c + '반', list, groups, false)); });
   app.append(h('div', { class: 'row no-print', style: 'justify-content:space-between;align-items:center' },
     h('span', { class: 'muted', style: 'font-size:13px' }, loading ? '기록을 불러오는 중…' : `${sheets.length}장 · 미리보기`),
     h('button', { class: 'btn primary', disabled: loading || !sheets.length, onclick: () => window.print() }, '인쇄하기')));
@@ -1443,7 +1516,7 @@ function vStats(app) {
   const totalP = absent.reduce((t, x) => t + x.total, 0);
   const PERIODS = ALL_PERIODS.filter(p => p.k === 'p1' || p.k === 'p2' || absent.some(x => x.n[p.k]));
 
-  app.append(h('div', null, h('b', null, `${ui.statCls ? ui.statCls + '반' : '2학년 전체'} · ${fmt(ui.statFrom)} ~ ${fmt(ui.statTo)}`),
+  app.append(h('div', null, h('b', null, `${ui.statCls ? ui.statCls + '반' : S.grade + '학년 전체'} · ${fmt(ui.statFrom)} ~ ${fmt(ui.statTo)}`),
     h('div', { class: 'muted', style: 'font-size:13px' }, '저장된 "결석"만 셉니다. 체크하지 않은 칸, 학원·외박은 세지 않습니다.' + (st.loading ? ' · 새로 불러오는 중…' : ''))));
   app.append(h('div', { class: 'counts' },
     h('span', { class: 'pill tnum s-결석' }, `결석 학생 ${absent.length}명`),
@@ -1672,7 +1745,7 @@ async function aiAnalyze() {
   try {
     const token = S.clerk.session ? await S.clerk.session.getToken() : null;
     let res;
-    try { res = await fetch('/api/parse-leaves', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ text, today: today() }) }); }
+    try { res = await fetch('/api/parse-leaves', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ text, today: today(), grade: S.grade }) }); }
     catch { throw new Error('분석 서버에 연결하지 못했습니다'); }
     const data = await res.json().catch(() => null);
     if (!res.ok || !data) throw new Error((data && data.error) || (res.status === 404 ? '분석 서버가 없습니다. Vercel에 배포된 사이트(또는 vercel dev)에서 사용하세요' : '분석하지 못했습니다'));

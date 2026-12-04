@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 프로젝트 개요
 
-"2026 2학년 자습일지"는 2학년 1~9반의 야간자율학습(야자1·야자2) 출결을 기록하는 앱이다. 요구사항은 `prd.md`, 서비스 설정 방법은 `SETUP.md`에 있다. 화면 문구는 모두 한국어다.
+"2026 자습일지"는 1~3학년 1~9반의 야간자율학습(야자1·야자2) 출결을 기록하는 앱이다. 처음에는 2학년용이었고, 1·3학년도 같은 앱과 같은 DB를 쓴다. 요구사항은 `prd.md`, 서비스 설정 방법은 `SETUP.md`에 있다. 화면 문구는 모두 한국어다.
 
 일반 웹사이트다. **Clerk**로 로그인하고, **Supabase**(Postgres)에 저장하고, **Vercel**에 정적 사이트로 올린다. 기본 브랜치는 `main`이다.
 
@@ -38,6 +38,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 스크립트는 즉시 실행 함수(IIFE) 하나다.
 
 - **상태**: `S`에는 서버 데이터와 로그인 정보가 있다(`students`, `leaves`, `recs[날짜][반]`, `members`, `requests`, `me`, `gate`). `ui`에는 화면 상태와 저장 전 수정 내용이 있다. 체크 화면은 `draft`/`dirty`, 날짜·교시별 수정은 `editDraft`/`editDirty`를 쓴다.
+- **학년**: 지금 보는 학년은 `S.grade`(이 기기 `localStorage`의 `grade`에 기억, 처음에는 내 반 학년, 없으면 2학년)다. 첫 화면 제목의 "N학년"(`grade-btn`)을 누르면 학년을 고르고, `setGrade(g)`가 학생·기록·메모 캐시와 입력 중인 내용을 비우고 그 학년 것을 새로 읽는다. `S.students`·`S.recs`·`S.memos`·통계는 지금 학년 것만 들고 있다(읽을 때 `gsel`/`inGrade`, 쓸 때 `gradeCol()`). `leaves`·`checks`는 학생 id로 찾으므로 학년 구분 없이 읽는다. `notice`는 모든 학년이 같이 쓴다. DB에 `grade` 열이 없으면(`schema.sql`을 다시 실행하지 않음) `S.noGrade`가 켜지고 2학년으로만 동작한다. 선진실 `SEAT_MAP`의 기본 자리는 2학년에만 쓴다.
 - **로그인·권한** (`boot` → `refreshGate`):
   - Clerk를 불러오고 `Clerk.addListener`로 로그인 사용자가 바뀌면 상태를 비우고 `refreshGate()`를 부른다.
   - Supabase 클라이언트는 `accessToken: () => Clerk.session.getToken()`으로 만든다. Supabase가 Clerk를 Third-Party Auth로 믿고, RLS에서 `auth.jwt()->>'sub'`(Clerk 사용자 id)로 사람을 구분한다.
@@ -57,14 +58,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 | 표 | 기본 키 | 열 |
 |---|---|---|
-| `members` | `user_id`(Clerk id) | `name`, `email`, `role`(`teacher`/`admin`), `approved_at`, `approved_by`, `cls`(맡은 반, 비면 없음) |
+| `members` | `user_id`(Clerk id) | `name`, `email`, `role`(`teacher`/`admin`), `approved_at`, `approved_by`, `grade`·`cls`(맡은 학년·반, 반이 비면 둘 다 없음. 학년을 넣기 전에 정한 반은 2학년으로 옮김. `memberCls(m)`) |
 | `requests` | `user_id` | `name`, `email`, `requested_at` |
-| `students` | `id`(uuid) | `cls`, `no`, `name`, `sunjin`(선진실 학생 여부), `tonghak`(통학 학생 여부, 선진실과 함께 켜지 않음), `seat`(선진실 자리 이름 예: `B3`, `none`이면 자리 없음, 비면 `SEAT_MAP`의 반·번호 자리), `academy` jsonb `{slots:{"요일(0=일)":["p1","p2"]}, kinds?:{"요일":{"p1":"스카"}}}` (`slots`에 있는 칸이 일정이고, `kinds`에 적힌 칸만 스카·송학·클라, 없으면 학원) (예전 `{days, periods}` 형식은 `normAcademy`가 읽을 때 바꿈) |
+| `students` | `id`(uuid) | `grade`(1~3, 기본 2), `cls`, `no`, `name`, `sunjin`(선진실 학생 여부), `tonghak`(통학 학생 여부, 선진실과 함께 켜지 않음), `seat`(선진실 자리 이름 예: `B3`, `none`이면 자리 없음, 비면 `SEAT_MAP`의 반·번호 자리), `academy` jsonb `{slots:{"요일(0=일)":["p1","p2"]}, kinds?:{"요일":{"p1":"스카"}}}` (`slots`에 있는 칸이 일정이고, `kinds`에 적힌 칸만 스카·송학·클라, 없으면 학원) (예전 `{days, periods}` 형식은 `normAcademy`가 읽을 때 바꿈) |
 | `leaves` | `id`(uuid) | `sid`→students(삭제 시 같이 삭제), `from_date`, `to_date`(포함), `memo`, `created_by` |
-| `records` | (`date`, `cls`) | `marks` jsonb `{학생id: {p1?, p2?, p1_ok?}}`, `updated_at`, `updated_by`. `교시_ok`는 자습일지 수정하기(`eDay`)에서 일정 없는 칸을 학원으로 저장했다는 표시로, 결석자 확인에서 "일정 외 학원" 대신 "확인된 학원"(`학원확인`)으로 나온다(`okAcademy`). 칸 값을 바꾸며 `_ok`를 같이 보내지 않으면 `saveMarks`가 지운다 |
+| `records` | (`date`, `grade`, `cls`) | `marks` jsonb `{학생id: {p1?, p2?, p1_ok?}}`, `updated_at`, `updated_by`. `교시_ok`는 자습일지 수정하기(`eDay`)에서 일정 없는 칸을 학원으로 저장했다는 표시로, 결석자 확인에서 "일정 외 학원" 대신 "확인된 학원"(`학원확인`)으로 나온다(`okAcademy`). 칸 값을 바꾸며 `_ok`를 같이 보내지 않으면 `saveMarks`가 지운다 |
 | `notice` | `id`(항상 1, 한 줄만) | `body`(공지 글, 빈 글이면 첫 화면에 안 보임), `updated_at`, `updated_by` |
 | `checks` | (`date`, `sid`, `kind`) | `kind`(`결석`/`학원추가`=일정 외 학원), `checked_by`, `checked_at`. 결석자 확인의 확인 칸. 첫 화면 결석자 확인 타일의 "미확인 N"은 내 반(`myCls()`)의 어제 확인 안 된 학생 수(`myUnconfirmed`) |
-| `memos` | `id`(uuid) | `date`, `cls`(쓸 때 보던 반, 선진실 화면이면 null), `body`, `created_by`, `created_at` |
+| `memos` | `id`(uuid) | `date`, `grade`(쓸 때 보던 학년), `cls`(쓸 때 보던 반, 선진실 화면이면 null), `body`, `created_by`, `created_at` |
 
 학생 명단(반·번호·이름, 추가·삭제, 선진실)은 7번 "학생 명단 수정하기"(`roster`)에서만 고친다. 반을 옮겨도 예전 `records`는 원래 반 줄에 남고, `recMark`가 지금 반 줄에 없으면 그날의 다른 반 줄에서 찾는다.
 
@@ -72,7 +73,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `notice`는 회원이 읽고 관리자만 쓴다. 첫 화면(`vHome`) 제목 칸 바로 아래에 2줄까지 보이고, 관리자 모드(`vAdmin`)에서 입력·내리기를 한다.
 
-RLS 요약: 데이터 표 3개는 `is_member()`만 읽기·쓰기. `members`는 본인 또는 회원이 읽고 관리자만 쓴다. 관리자는 한 명뿐이다(`members_one_admin` 고유 색인). 앱에서는 관리자를 내리거나 지울 수 없다(`keep_admin` 트리거). 관리자를 바꿀 때는 Supabase Table Editor에서 직접 고친다. `members.cls`는 관리자가 관리자 모드에서 정하거나, 본인이 첫 화면에서 `set_my_class` RPC로 정한다. 결석자 확인은 열 때마다 이 반(`myCls()`)을 고른 채로 시작하고, 전체에서는 이 반 학생이 먼저 나온다. `requests`는 본인이 넣고(회원이 아닐 때만) 본인·관리자가 읽고 지운다.
+RLS 요약: 데이터 표 3개는 `is_member()`만 읽기·쓰기. `members`는 본인 또는 회원이 읽고 관리자만 쓴다. 관리자는 한 명뿐이다(`members_one_admin` 고유 색인). 앱에서는 관리자를 내리거나 지울 수 없다(`keep_admin` 트리거). 관리자를 바꿀 때는 Supabase Table Editor에서 직접 고친다. `members.grade`·`cls`는 관리자가 관리자 모드에서 정하거나, 본인이 첫 화면에서 `set_my_class(p_grade, p_cls)` RPC로 정한다(반 고르기는 1학년 1반 ~ 3학년 9반 하나로 고른다). 결석자 확인은 열 때마다 이 반(`myCls()`, 지금 보는 학년의 반일 때만)을 고른 채로 시작하고, 전체에서는 이 반 학생이 먼저 나온다. `requests`는 본인이 넣고(회원이 아닐 때만) 본인·관리자가 읽고 지운다.
 
 - 상태 값은 한국어 문자열 `출석`, `송학`, `클라`, `결석`, `학원`, `기타`, `스카`, `선진실`, `통학`, `외박`이다. 체크 화면의 학원 버튼은 다시 누를 때마다 `AWAY`(학원 → 기타 → 스카) 순으로 바뀐다. 토·일요일에만 출석 버튼이 `PRESENT`(출석 → 송학 → 클라) 순으로 바뀐다(`isWeekend`). 송학·클라·기타·스카는 저장 값으로만 있고 자동 상태에는 없다. 교시 키는 `ALL_PERIODS`에서 화면 이름과 연결된다: 평일 `p1`/`p2`(야자1·2), 토요일은 `a1`/`a2`(오전1·2)가, 일요일은 `n1`/`n2`(오후1·2)가 앞에 더 있다. 그날의 교시는 `periodsOf(날짜)`로 구한다.
 - 화면에서 쓰는 외박 필드 이름은 `from`/`to`이고, DB 열 이름은 `from_date`/`to_date`다. 변환은 `loadLeaves`와 `API.addLeaves`(여러 명을 한 번에 넣음)가 한다.
