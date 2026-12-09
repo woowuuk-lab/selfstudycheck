@@ -399,6 +399,7 @@ const ui = {
   editTab: 'day', stuCls: 1, acaCls: 1, leaveCls: 1, leaveSel: {}, wkCls: 0, wkOff: 0, wkEdit: '', wkDraft: null, leaveFrom: today(), leaveTo: today(), leaveMemo: '',
   statFrom: monthRange(0)[0], statTo: monthRange(0)[1], statCls: 0, statAll: false, stats: null,
   draft: null, draftKey: '', dirty: false, sjView: 'seat', sjPeriod: 'p1', prFrom: today(), prCls: 0, aiText: '', aiBusy: false, aiRows: null, armed: '', bulk: '', editDraft: null, editKey: '', editDirty: false,
+  xlFrom: monthRange(0)[0], xlTo: monthRange(0)[1], xlGrade: -1, xlBusy: false, // 관리자 모드 엑셀 내려받기 (xlGrade -1이면 지금 학년, 0이면 모든 학년)
   gradeOpen: false, // 첫 화면 제목에서 학년 고르기를 펼쳤는지
   noticeOpen: false, noticeDraft: null, // 첫 화면 공지 펼침 여부, 관리자 모드의 공지 입력 중 내용
   memoTexts: {}, // 입력 중인 메모: memoTexts['날짜_반'] (반별로 따로). ui.memoText로 지금 날짜·반 것을 읽고 쓴다
@@ -457,8 +458,10 @@ function schedKind(a, d, p) {
 }
 // 외박이 아닐 때 그 칸의 일정 종류 (체크 화면·결석자 확인에서 "일정이 있는 칸"인지 볼 때)
 function schedOf(stu, date, p) { return leaveOn(stu.id, date) || stu.tonghak ? null : schedKind(stu.academy, dow(date), p); }
-function recMark(date, cls, sid, p) {
-  const day = S.recs[date]; if (!day) return null;
+function recMark(date, cls, sid, p) { return dayMark(S.recs[date], cls, sid, p); }
+// day = 그날의 {반: {marks}} (S.recs[날짜] 또는 엑셀 내려받기에서 따로 읽은 것)
+function dayMark(day, cls, sid, p) {
+  if (!day) return null;
   const r = day[cls]; const m = r && r.marks && r.marks[sid];
   if (m && m[p]) return m[p];
   // 반을 옮긴 학생: 예전 기록은 원래 반 줄에 남아 있으므로 다른 반 줄에서도 찾는다
@@ -904,6 +907,8 @@ function vAdmin(app) {
       S.notice.body ? h('button', { class: 'btn danger' + (ui.armed === 'notice' ? ' armed' : ''), onclick: () => {
         if (ui.armed !== 'notice') { ui.armed = 'notice'; render(); return; } ui.armed = ''; saveN('');
       } }, ui.armed === 'notice' ? '정말 내리기' : '공지 내리기') : null)));
+
+  xlPanel(app);
 
   // 1. 승인 대기
   const reqs = S.requests.filter(r => !S.members[r.id]);
@@ -1437,15 +1442,18 @@ function printGroups(dates) {
   });
   return groups;
 }
+// 머리글의 기수 (2026학년도: 1학년 93기, 2학년 92기, 3학년 91기)
+const cohort = g => '송설 ' + ({ 1: 93, 2: 92, 3: 91 }[g] || 92) + '기';
+// 칸에 쓸 글자. 선진실 출력에서는 선진실(제자리)을 비워 두고 교실 출석을 "교실"로 쓴다. (인쇄·엑셀 공통)
+const printText = (st, sjSheet) => !st ? '' : st === '출석' ? (sjSheet ? '교실' : '○') : st === '선진실' ? (sjSheet ? '' : '선진') : st;
 function printSheet(title, list, groups, sjSheet) {
-  // 칸에 쓸 글자. 선진실 출력에서는 선진실(제자리)을 비워 두고 교실 출석을 "교실"로 쓴다.
-  const text = st => !st ? '' : st === '출석' ? (sjSheet ? '교실' : '○') : st === '선진실' ? (sjSheet ? '' : '선진') : st;
+  const text = st => printText(st, sjSheet);
   const nPer = groups.length * 2;
   const cols = h('colgroup', null, h('col', { style: 'width:22px' }), h('col', { style: 'width:24px' }), h('col', { style: 'width:70px' }), h('col', { style: 'width:34px' }),
     Array.from({ length: nPer * 2 }, () => h('col')));
   const thead = h('thead', null,
     h('tr', null, h('th', { class: 'ttl', colspan: 4 + nPer * 2 }, title)),
-    h('tr', null, h('th', { rowspan: 3, colspan: 3, class: 'grp' }, '송설 92기'), h('th', null, ''), groups.map(g => h('th', { colspan: 4, class: 'grp' }, g.head))),
+    h('tr', null, h('th', { rowspan: 3, colspan: 3, class: 'grp' }, cohort(S.grade)), h('th', null, ''), groups.map(g => h('th', { colspan: 4, class: 'grp' }, g.head))),
     h('tr', null, h('th', { class: 'sign' }, '감독'), groups.map(() => h('th', { colspan: 4, class: 'sign' }, ''))),
     h('tr', null, h('th', null, ''), groups.map(g => g.subs.map(x => h('th', { colspan: 2 }, x)))),
     h('tr', null, h('th', null, '반'), h('th', null, '번호'), h('th', null, '이름'), h('th', null, '비고'), groups.map(g => g.subs.map(() => [h('th', null, '1'), h('th', null, '2')]))));
@@ -1478,6 +1486,116 @@ function vPrint(app) {
     h('button', { class: 'btn primary', disabled: loading || !sheets.length, onclick: () => window.print() }, '인쇄하기')));
   if (!sheets.length) { app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, ui.prCls === SJ ? '선진실 학생이 없습니다.' : '인쇄할 학생이 없습니다.'))); return; }
   app.append(h('div', { class: 'pbox' }, sheets));
+}
+
+// ----- 관리자: 자습일지 엑셀 내려받기 -----
+// 출력(vPrint)과 같은 양식으로, 고른 기간·학년의 반마다 한 시트(와 선진실 시트)를 만든다.
+// 화면 캐시(S.recs·S.students)는 지금 학년 것만 있으므로 내려받을 때 그 기간·학년 자료를 따로 읽는다.
+const XL_MAX_DAYS = 62;
+const EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+let excelJsP = null;
+function loadExcelJS() { // 무거운 도구라 처음 내려받을 때만 불러온다
+  if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  return excelJsP = excelJsP || new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = EXCELJS_URL;
+    s.onload = () => ok(window.ExcelJS); s.onerror = () => { excelJsP = null; s.remove(); no(new Error('ExcelJS를 불러오지 못했습니다')); };
+    document.head.append(s);
+  });
+}
+const xlByGrade = (qb, g) => S.noGrade ? qb : qb.eq('grade', g);
+async function xlStudents(g) {
+  let cols = ['id', 'cls', 'no', 'name', 'academy', 'sunjin', 'tonghak'], res;
+  for (;;) { // 나중에 더한 열이 없으면 빼고 다시 읽는다 (loadStudents와 같음)
+    res = await xlByGrade(S.sb.from('students').select(cols.join(', ')), g);
+    const miss = res.error && ['tonghak', 'sunjin'].find(c => cols.includes(c) && new RegExp(c).test(res.error.message || ''));
+    if (!miss) break; cols = cols.filter(c => c !== miss);
+  }
+  return q(res).map(v => ({ id: v.id, cls: Number(v.cls) || 0, no: Number(v.no) || 0, name: String(v.name || ''), academy: normAcademy(v.academy), sunjin: !!v.sunjin, tonghak: !!v.tonghak }));
+}
+async function xlRecords(g, from, to) { // recs[날짜][반] = {marks}
+  const recs = {}, N = 1000;
+  for (let i = 0; ; i += N) {
+    const part = q(await xlByGrade(S.sb.from('records').select('date, cls, marks').gte('date', from).lte('date', to), g).order('date').order('cls').range(i, i + N - 1));
+    part.forEach(r => { (recs[r.date] = recs[r.date] || {})[r.cls] = { marks: r.marks || {} }; });
+    if (part.length < N) return recs;
+  }
+}
+// 인쇄 양식(printSheet)과 같은 칸 배치: 1행 제목, 2~5행 머리글(요일·감독·교시·1/2), 6행부터 학생
+function xlSheet(ws, title, list, groups, sjSheet, recs, grade) {
+  const nCol = 4 + groups.length * 4, top = 5;
+  ws.columns = [4, 4.5, 10, 5].concat(Array(groups.length * 4).fill(3.6)).map(width => ({ width }));
+  const set = (r, c, v, r2, c2) => { if (r2) ws.mergeCells(r, c, r2, c2); ws.getCell(r, c).value = v; };
+  set(1, 1, title, 1, nCol);
+  set(2, 1, cohort(grade), 4, 3); set(3, 4, '감독'); set(5, 1, '반'); set(5, 2, '번호'); set(5, 3, '이름'); set(5, 4, '비고');
+  groups.forEach((g, gi) => {
+    const c = 5 + gi * 4;
+    set(2, c, g.head, 2, c + 3); set(3, c, '', 3, c + 3);
+    g.subs.forEach((x, i) => { set(4, c + i * 2, x, 4, c + i * 2 + 1); set(5, c + i * 2, '1'); set(5, c + i * 2 + 1, '2'); });
+  });
+  const marks = [];
+  list.forEach((s, si) => {
+    const r = top + 1 + si;
+    set(r, 1, s.cls); set(r, 2, s.no); set(r, 3, s.name);
+    groups.forEach((g, gi) => [0, 1].forEach(i => {
+      const t = printText(dayMark(recs[g.d], s.cls, s.id, g.keys[i]) || autoStatus(s, g.d, g.keys[i]), sjSheet);
+      if (t) { const c = 5 + gi * 4 + i * 2; set(r, c, t, r, c + 1); marks.push(ws.getCell(r, c)); }
+    }));
+  });
+  // 모양: 제목 말고는 모두 가는 테두리·가운데 맞춤 (합친 칸도 칸마다 테두리를 줘야 엑셀에서 선이 보인다)
+  const line = { style: 'thin', color: { argb: 'FF000000' } }, border = { top: line, left: line, bottom: line, right: line };
+  for (let r = 2; r <= top + list.length; r++) for (let c = 1; c <= nCol; c++) {
+    const cell = ws.getCell(r, c);
+    cell.border = border; cell.font = { name: '맑은 고딕', size: 9, bold: r <= 3 && c !== 4 };
+    cell.alignment = { horizontal: c === 3 && r > top ? 'left' : 'center', vertical: 'middle', shrinkToFit: true };
+  }
+  marks.forEach(cell => { cell.font = { name: '맑은 고딕', size: 9, bold: true }; });
+  ws.getCell(1, 1).font = { name: '맑은 고딕', size: 14, bold: true };
+  ws.getCell(1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(1).height = 24; ws.getRow(3).height = 22;
+  ws.views = [{ state: 'frozen', xSplit: 4, ySplit: top }];
+  ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:' + top,
+    margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };
+}
+async function exportXlsx() {
+  const from = ui.xlFrom, to = ui.xlTo;
+  const grades = S.noGrade ? [2] : ui.xlGrade === 0 ? GRADES : [ui.xlGrade > 0 ? ui.xlGrade : S.grade];
+  const dates = []; for (let d = from; d <= to; d = addDays(d, 1)) dates.push(d);
+  const groups = printGroups(dates), period = ` (${shortDate(from)} ~ ${shortDate(to)})`;
+  ui.xlBusy = true; render();
+  try {
+    const [ExcelJS, data] = await Promise.all([loadExcelJS(), Promise.all(grades.map(g => Promise.all([xlStudents(g), xlRecords(g, from, to)])))]);
+    const wb = new ExcelJS.Workbook(); wb.creator = '자습일지';
+    let n = 0;
+    grades.forEach((g, gi) => {
+      const [stus, recs] = data[gi], pre = grades.length > 1 ? g + '-' : '';
+      CLASSES.forEach(c => { const list = stus.filter(s => s.cls === c).sort(byNo);
+        if (list.length) { xlSheet(wb.addWorksheet(pre + c + '반'), g + '-' + c + '반' + period, list, groups, false, recs, g); n++; } });
+      const sj = stus.filter(s => s.sunjin).sort(byNo);
+      if (sj.length) { xlSheet(wb.addWorksheet(pre + '선진실'), (grades.length > 1 ? g + '학년 ' : '') + '선진실' + period, sj, groups, true, recs, g); n++; }
+    });
+    if (!n) { toast('내려받을 학생이 없습니다'); return; }
+    const blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: `자습일지_${grades.length > 1 ? '전체학년' : grades[0] + '학년'}_${from}_${to}.xlsx` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast(`엑셀 파일을 만들었습니다 (${n}개 시트)`);
+  } catch (e) { console.error(e); toast('엑셀 파일을 만들지 못했습니다. 잠시 후 다시 시도하세요'); }
+  finally { ui.xlBusy = false; scheduleRender(); }
+}
+function xlPanel(app) {
+  const g = ui.xlGrade < 0 ? S.grade : ui.xlGrade;
+  const days = ui.xlFrom <= ui.xlTo ? Math.round((parse(ui.xlTo) - parse(ui.xlFrom)) / 864e5) + 1 : 0;
+  const bad = !days ? '시작일이 종료일보다 늦습니다.' : days > XL_MAX_DAYS ? `한 번에 ${XL_MAX_DAYS}일까지 내려받을 수 있습니다. 기간을 나눠 주세요.` : '';
+  const presets = [['이번 주', [addDays(today(), -((dow(today()) + 6) % 7)), addDays(today(), 6 - ((dow(today()) + 6) % 7))]], ['이번 달', monthRange(0)], ['지난 달', monthRange(-1)]];
+  const setRange = (f, t) => { ui.xlFrom = f; ui.xlTo = t; render(); };
+  app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, '자습일지 엑셀 내려받기'),
+    h('div', { class: 'field' }, h('span', { class: 'lbl' }, '기간'), h('div', { class: 'chips', role: 'group' }, presets.map(([l, [f, t]]) =>
+      h('button', { class: 'chip', 'aria-pressed': String(ui.xlFrom === f && ui.xlTo === t), onclick: () => setRange(f, t) }, l)))),
+    h('div', { class: 'row' }, dateField('xl-from', ui.xlFrom, d => setRange(d, ui.xlTo), '시작일'), dateField('xl-to', ui.xlTo, d => setRange(ui.xlFrom, d), '종료일')),
+    S.noGrade ? null : h('div', { class: 'field' }, h('span', { class: 'lbl' }, '학년'), h('div', { class: 'chips', role: 'group' }, [...GRADES, 0].map(x =>
+      h('button', { class: 'chip', 'aria-pressed': String(g === x), onclick: () => { ui.xlGrade = x; render(); } }, x ? x + '학년' : '모든 학년')))),
+    h('div', { class: 'muted', style: 'font-size:13px' }, '자습일지 출력과 같은 양식으로, 반마다 한 시트와 선진실 시트를 만듭니다. 저장된 기록과 학원·외박·통학·선진실 자동 표시가 채워집니다.'),
+    bad ? h('div', { class: 'notice' }, bad) : null,
+    h('div', null, h('button', { class: 'btn primary', disabled: !!bad || ui.xlBusy || !S.sb, onclick: exportXlsx }, ui.xlBusy ? '만드는 중…' : `엑셀 내려받기 (${days}일)`))));
 }
 
 function vStats(app) {

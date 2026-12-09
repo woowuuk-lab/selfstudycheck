@@ -51,6 +51,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **상태 결정 규칙** (모든 화면에서 똑같이): `effective(stu, date, p)`는 저장된 기록 값을 먼저 쓰고, 없으면 `autoStatus`(외박 기간이면 외박, 통학 학생이면 통학, 그 요일의 `academy.slots`에 교시가 있으면 그 칸의 종류(`schedKind`: 학원·스카·송학·클라), 선진실 학생이면 선진실), 그것도 없으면 미체크다. 자동 상태는 `records`에 **저장하지 않는다**. 학원 일정이 없는 칸도 체크 화면에서 학원을 고를 수 있고(붉은색 `학원x` 표시), 결석자 확인에서는 "일정 외 학원"으로 따로 모인다.
 - **선진실**: 체크 화면의 반 고르기에만 `선진실`(`SJ`)이 있다. 반마다 `sunjin`인 학생을 모아 보여 주고, 저장은 각 학생의 원래 반 `records` 줄에 한다. 명단은 `supabase/import_sheet.sql`로 처음에 넣는다.
 - **선진실 자리**: 자리 칸은 `SEAT_MAP`(엑셀 배치도)에 고정이고, 누가 앉는지는 `seatAssign()`이 정한다(저장된 `seat` 먼저, 없으면 엑셀의 반·번호). 체크 화면과 7번 화면 배치도에서 이름을 끌어 다른 자리(`data-drop`)에 놓으면 `moveSeat`가 맞바꿔 저장한다(`seatDraggable`: 마우스는 조금 끌면, 터치는 0.35초 꾹 누른 뒤).
+- **엑셀 내려받기** (관리자 모드 `xlPanel` → `exportXlsx`): 고른 기간(최대 `XL_MAX_DAYS`=62일)·학년(지금 학년 또는 모든 학년)의 반마다 한 시트와 선진실 시트를 출력(`printSheet`)과 같은 칸 배치로 만든다(`xlSheet`, 칸 글자는 `printText` 공통). 화면 캐시와 따로 그 학년 학생·기록을 읽고(`xlStudents`, `xlRecords`), 상태는 `dayMark`+`autoStatus`로 정한다. `exceljs@4.4.0`은 처음 내려받을 때만 jsDelivr에서 불러온다(`loadExcelJS`).
 - **외박 붙여넣기** (`aiPanel`): 글을 `/api/parse-leaves`로 보내고, 결과를 `aiMatch`로 명단과 맞춰 `ui.aiRows` 확인 화면에 보여 준다. 선생님이 학생·날짜를 고치고 등록을 눌러야 `API.addLeaves`로 저장된다. 애매한 줄(학생을 못 찾음, 이름이 다름)은 꺼진 채로 나온다.
 - **저장**: 모든 쓰기는 `guarded()`를 거친다(오류 알림, 성공 시 다시 그리기). 학생·외박은 `API` 객체, 출결은 `saveMarks(date, cls, patch)`가 서버의 최신 (날짜, 반) 줄을 읽어 patch 칸만 바꿔 upsert한다. 체크 화면은 바뀐 칸만 patch로 보낸다. patch 값이 null이면 그 칸을 지운다. 쓰기 뒤에는 해당 표를 다시 읽는다.
 
