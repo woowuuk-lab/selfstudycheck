@@ -1327,8 +1327,9 @@ function vCheck(app, bar) {
 // ----- absent -----
 // 결석자 확인의 묶음. 학원출석: 학원 일정인데 출석으로 체크된 학생 / 학원추가: 학원 일정이 없는데 학원으로 체크된 학생(일정 외 학원)
 // 학원확인: 학원 일정이 없지만 자습일지 수정하기에서 그날만 가는 학원으로 등록한 학생(확인된 학원)
+// 미체크: 저장된 기록도 자동 상태도 없는 칸이 있는 학생
 function absentGroups(date, pool) {
-  const groups = { 결석: [], 학원추가: [], 학원확인: [], 학원: [], 기타: [], 스카: [], 학원출석: [], 외박: [] };
+  const groups = { 결석: [], 학원추가: [], 미체크: [], 학원확인: [], 학원: [], 기타: [], 스카: [], 학원출석: [], 외박: [] };
   let unchecked = 0;
   const PERIODS = periodsOf(date);
   pool.forEach(s => {
@@ -1337,7 +1338,8 @@ function absentGroups(date, pool) {
       const kind = schedOf(s, date, p.k);
       if ((PRESENT.includes(st) || st === '선진실') && kind === '학원') st = '학원출석';
       else if (st === '학원' && kind !== '학원') st = okAcademy(s, date, p.k) ? '학원확인' : '학원추가';
-      if (groups[st]) (per[st] = per[st] || []).push(p.label); if (!st) unchecked++; });
+      if (!st) { st = '미체크'; unchecked++; }
+      if (groups[st]) (per[st] = per[st] || []).push(p.label); });
     Object.entries(per).forEach(([st, ps]) => groups[st].push({ s, ps }));
   });
   return { groups, unchecked };
@@ -1367,7 +1369,7 @@ function vAbsent(app) {
   if (!S.students.length) return noStudents(app);
   const mine = myCls();
   const pool = ui.absCls ? classStudents(ui.absCls) : S.students.slice().sort((a, b) => ((b.cls === mine) - (a.cls === mine)) || byNo(a, b)); // 전체에서는 내 반이 먼저
-  const { groups, unchecked } = absentGroups(ui.absDate, pool);
+  const { groups } = absentGroups(ui.absDate, pool);
   app.append(h('div', null, h('b', null, `${ui.absCls ? ui.absCls + '반' : S.grade + '학년 전체'} · ${fmt(ui.absDate)}`)));
   // 그날의 메모: 반을 고르면 그 반 메모와 선진실 메모, 전체면 모든 반 메모를 반 순서로 보여 준다
   const memos = (S.memos[ui.absDate] || []).filter(m => !ui.absCls || !m.cls || m.cls === ui.absCls)
@@ -1383,7 +1385,7 @@ function vAbsent(app) {
       : h('div', { class: 'muted', style: 'font-size:13px' }, (ui.absCls ? ui.absCls + '반·선진실' : '이 날짜') + ' 메모가 없습니다.')));
   const total = Object.values(groups).reduce((n, g) => n + g.length, 0);
   if (!recLoaded(ui.absDate)) app.append(h('p', { class: 'muted' }, '이 날짜의 기록을 불러오는 중…'));
-  if (!total) app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, '결석·학원·기타·스카·외박 학생이 없습니다.')));
+  if (!total) app.append(h('div', { class: 'panel' }, h('div', { class: 'empty' }, '결석·미체크·학원·기타·스카·외박 학생이 없습니다.')));
   Object.entries(groups).forEach(([st, rows]) => {
     if (!rows.length) return;
     // 결석·일정 외 학원은 학생마다 확인 칸이 있다. 누르면 바로 저장되고, 다시 누르면 확인을 푼다.
@@ -1394,14 +1396,13 @@ function vAbsent(app) {
         h('input', { type: 'checkbox', checked: done, disabled: S.readOnly, 'aria-label': `${s.name} 확인`, onchange: e => guarded(() => API.setCheck(ui.absDate, s.id, st, e.target.checked)) }),
         done ? h('span', null, '확인', by ? h('span', { class: 'muted' }, ' · ' + nameOf(by)) : null) : h('b', { style: 'color:var(--bad)' }, '확인'));
     };
-    app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, st === '학원출석' ? h('span', { class: 'pill s-출석' }, '학원 → 출석') : st === '학원추가' ? h('span', { class: 'pill s-학원x' }, '일정 외 학원') : st === '학원확인' ? h('span', { class: 'pill s-학원' }, '확인된 학원') : pill(st),
+    app.append(h('div', { class: 'panel' }, h('div', { class: 'group-h' }, st === '학원출석' ? h('span', { class: 'pill s-출석' }, '학원 → 출석') : st === '학원추가' ? h('span', { class: 'pill s-학원x' }, '일정 외 학원') : st === '학원확인' ? h('span', { class: 'pill s-학원' }, '확인된 학원') : st === '미체크' ? pill(null) : pill(st),
         h('span', null, rows.length + '명', checkable ? h('span', { class: 'muted', style: 'font-weight:400' }, left ? ` · 미확인 ${left}명` : ' · 모두 확인') : null)),
       h('div', { class: 'list' }, rows.map(({ s, ps }) => { const lv = st === '외박' && leaveOn(s.id, ui.absDate);
         return h('div', { class: 'item' }, h('span', { class: 'muted', style: 'min-width:64px' }, `${s.cls}반 ${s.no}번`), h('b', { class: 'grow' }, s.name),
           h('span', { class: 'muted', style: 'font-size:13px' }, ps.join(' · ')), checkable ? checkBtn(s) : null,
           lv && lv.memo ? h('span', { class: 'muted', style: 'font-size:13px;flex-basis:100%' }, lv.memo) : null); }))));
   });
-  if (unchecked) app.append(h('p', { class: 'muted', style: 'font-size:13px' }, `아직 체크되지 않은 칸이 ${unchecked}개 있습니다.`));
 }
 
 // ----- stats: 학생별 결석 통계 -----
