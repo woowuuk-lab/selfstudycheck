@@ -37,6 +37,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 스크립트는 즉시 실행 함수(IIFE) 하나다.
 
+- **시작 화면**: `<body>` 바로 뒤의 `#intro`와 `<script data-intro>`(앱 스크립트와 따로 도는 작은 스크립트). 칠판에 분필로 출석부 칸을 긋고 ○를 채운 뒤 큰 체크, "김천고등학교 / 야간 자습일지" 제목이 나오고 막이 위로 걷힌다(약 3.2초). 페이지를 열 때마다 재생하고, 화면이나 키를 누르면 건너뛴다. 그동안 앱은 뒤에서 그대로 불러온다. 움직임 줄이기 설정이면 완성된 화면만 잠깐 보여 준다. `data-intro` 속성이 있어서 문법 검사 명령의 `split('<script>')`에는 잡히지 않는다.
+
 - **상태**: `S`에는 서버 데이터와 로그인 정보가 있다(`students`, `leaves`, `recs[날짜][반]`, `members`, `requests`, `me`, `gate`). `ui`에는 화면 상태와 저장 전 수정 내용이 있다. 체크 화면은 `draft`/`dirty`, 날짜·교시별 수정은 `editDraft`/`editDirty`를 쓴다.
 - **학년**: 지금 보는 학년은 `S.grade`(이 기기 `localStorage`의 `grade`에 기억, 처음에는 내 반 학년, 없으면 2학년)다. 첫 화면 제목의 "N학년"(`grade-btn`)을 누르면 학년을 고르고, `setGrade(g)`가 학생·기록·메모 캐시와 입력 중인 내용을 비우고 그 학년 것을 새로 읽는다. `S.students`·`S.recs`·`S.memos`·통계는 지금 학년 것만 들고 있다(읽을 때 `gsel`/`inGrade`, 쓸 때 `gradeCol()`). `leaves`·`checks`는 학생 id로 찾으므로 학년 구분 없이 읽는다. `notice`는 모든 학년이 같이 쓴다. DB에 `grade` 열이 없으면(`schema.sql`을 다시 실행하지 않음) `S.noGrade`가 켜지고 2학년으로만 동작한다. 선진실 `SEAT_MAP`의 기본 자리는 2학년에만 쓴다.
 - **로그인·권한** (`boot` → `refreshGate`):

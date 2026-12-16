@@ -322,11 +322,140 @@ span.avatar { display: inline-block; }
   }
   .back, .btn, .chip, .chip.sm, .board .more { display: inline-flex; align-items: center; justify-content: center; }
 }
+/* ── 시작 화면 (칠판에 분필로 출석부를 그리고 ○를 채운 뒤 큰 체크, 제목 등장, 약 3초) ──
+   페이지를 열 때마다 재생하고 화면을 누르거나 키를 누르면 건너뛴다. 그동안 앱은 뒤에서 그대로 불러온다. */
+body.intro-on { overflow: hidden; }
+body.intro-block #app, body.intro-block #bar { pointer-events: none; }
+.intro {
+  --ch: rgba(241, 246, 242, .92); --cy: #f3d98b;
+  position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; cursor: pointer;
+  -webkit-user-select: none; user-select: none; touch-action: none;
+  background: #1c4337;
+  background: radial-gradient(90% 65% at 50% 42%, #2a5a4b 0%, transparent 70%), radial-gradient(140% 100% at 50% 42%, #1f4a3d 0%, #0c1f19 100%);
+  clip-path: inset(0 0 0 0 round 0);
+  transition: clip-path .62s cubic-bezier(.76,0,.24,1);
+}
+/* 칠판에 남은 분필 자국 */
+.intro::before {
+  content: ''; position: absolute; inset: -10%; pointer-events: none; opacity: .5;
+  background: radial-gradient(40% 18% at 28% 22%, rgba(255,255,255,.05), transparent 70%),
+    radial-gradient(35% 14% at 74% 78%, rgba(255,255,255,.045), transparent 70%),
+    radial-gradient(25% 10% at 66% 30%, rgba(255,255,255,.03), transparent 70%);
+  animation: introDrift 4s cubic-bezier(.3,.1,.3,1) both;
+}
+@keyframes introDrift { from { transform: translateX(-3%) scale(1.04); } to { transform: none; } }
+.intro-stage { position: absolute; inset: 0; transition: transform .62s cubic-bezier(.76,0,.24,1), opacity .42s ease; }
+.intro-art { position: absolute; left: 0; right: 0; top: 36%; width: min(320px, 74vw); height: auto; margin: 0 auto; transform: translateY(-50%); overflow: visible; }
+.intro-art .ln { fill: none; stroke: var(--ch); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1 2; stroke-dashoffset: 1.05;
+  animation: introDraw .38s cubic-bezier(.5,0,.3,1) forwards; animation-delay: var(--d); }
+.intro-art .nm { stroke-width: 1.3; stroke: rgba(241, 246, 242, .62); }
+.intro-art .mk { fill: none; stroke: var(--ch); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 2; stroke-dashoffset: 1.05;
+  animation: introDraw .26s ease-out forwards; animation-delay: var(--d); }
+.intro-art .big { fill: none; stroke: var(--cy); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; stroke-dashoffset: 1.05;
+  animation: introDraw .46s cubic-bezier(.6,0,.2,1) 1.45s forwards; filter: drop-shadow(0 0 6px rgba(243,217,139,.35)); }
+/* 끝이 둥근 선은 긋기 전에도 시작점에 점이 보여서, 처음엔 선을 시작점보다 조금 더 뒤로 물려 둔다 */
+@keyframes introDraw { to { stroke-dashoffset: 0; } }
+.intro-art .dust { fill: var(--ch); opacity: 0; transform-box: fill-box; transform-origin: center;
+  animation: introDust .7s cubic-bezier(.2,.7,.3,1) 1.86s forwards; }
+@keyframes introDust { 0% { opacity: .9; transform: translate(0,0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.4); } }
+.intro-copy { position: absolute; left: 0; right: 0; top: 64%; display: flex; flex-direction: column; align-items: center; padding: 0 16px; text-align: center; pointer-events: none; }
+.intro-eyebrow { font-size: 12px; font-weight: 600; color: var(--cy); letter-spacing: .8em; text-indent: .8em; opacity: 0; margin-bottom: 10px;
+  transition: opacity .6s ease, letter-spacing 1s cubic-bezier(.16,1,.3,1), text-indent 1s cubic-bezier(.16,1,.3,1); }
+.intro.t-on .intro-eyebrow { opacity: .9; letter-spacing: .3em; text-indent: .3em; }
+.intro-title { font-family: var(--display); font-size: 40px; font-weight: 700; color: #f4f8f5; line-height: 1.15; white-space: nowrap; perspective: 420px;
+  text-shadow: 0 0 24px rgba(243,217,139,.28); }
+.intro-title .c { display: inline-block; opacity: 0; transform: translateY(20px) rotateX(70deg) scale(.86); filter: blur(10px); }
+.intro.t-on .intro-title .c { animation: introCh .62s cubic-bezier(.16,1,.3,1) forwards; animation-delay: calc(var(--i) * 70ms); }
+@keyframes introCh { 55% { opacity: 1; filter: blur(0); } 100% { opacity: 1; filter: blur(0); transform: none; } }
+.intro-sweep { position: absolute; inset: 0; pointer-events: none; transform: translateX(-130%);
+  background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.1) 50%, transparent 62%); }
+.intro.t-on .intro-sweep { animation: introSweep 1.2s cubic-bezier(.3,.6,.4,1) .15s forwards; }
+@keyframes introSweep { to { transform: translateX(130%); } }
+.intro-skip { position: absolute; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); text-align: center;
+  font-size: 12px; color: rgba(255,255,255,.45); opacity: 0; transition: opacity .5s ease .6s; pointer-events: none; }
+.intro.k-on .intro-skip { opacity: 1; }
+/* 퇴장: 막이 위로 걷히며 첫 화면의 초록 표지로 이어진다 */
+.intro.out { clip-path: inset(0 0 100% 0 round 0 0 50% 50% / 0 0 30% 30%); }
+.intro.out .intro-stage { transform: translateY(-9%) scale(.96); opacity: 0; }
+.intro.out .intro-skip { opacity: 0; transition-delay: 0s; }
+.intro.fast, .intro.fast .intro-stage { transition-duration: .42s; }
+/* 움직임 줄이기 설정: 완성된 화면을 잠깐 보여 주고 흐리게 사라진다 */
+.intro.rm *, .intro.rm::before { animation: none !important; transition: none !important; }
+.intro.rm .ln, .intro.rm .mk, .intro.rm .big { stroke-dashoffset: 0; }
+.intro.rm .intro-title .c { opacity: 1; transform: none; filter: none; }
+.intro.rm.out { clip-path: none; opacity: 0; transition: opacity .4s ease; }
 </style>
 </head>
 <body>
+<div class="intro" id="intro" aria-hidden="true">
+  <div class="intro-stage">
+    <svg class="intro-art" id="introArt" viewBox="0 0 260 160">
+      <defs><filter id="introChalk" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".95" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4"/></filter></defs>
+      <g filter="url(#introChalk)" id="introChalkG"></g>
+    </svg>
+    <div class="intro-copy">
+      <div class="intro-eyebrow">김천고등학교</div>
+      <div class="intro-title" id="introTitle">야간 자습일지</div>
+    </div>
+  </div>
+  <div class="intro-sweep"></div>
+  <div class="intro-skip">화면을 누르면 건너뛰어요</div>
+</div>
+<script data-intro>
+/* 시작 화면: ① 분필로 출석부 칸을 긋고 ② 칸마다 ○를 채운 뒤 ③ 큰 체크와 분필 가루 ④ 제목 등장 ⑤ 막이 위로 걷힘.
+   앱 스크립트와 따로 돌고, 끝나면 스스로 지운다. */
+(function () {
+  var root = document.getElementById('intro'); if (!root) return;
+  var body = document.body; body.classList.add('intro-on', 'intro-block');
+  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var NS = 'http://www.w3.org/2000/svg', g = document.getElementById('introChalkG');
+  function el(tag, attrs, d) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); e.setAttribute('pathLength', '1'); if (d != null) e.style.setProperty('--d', d + 'ms'); g.appendChild(e); return e; }
+  // ① 출석부 칸: 바깥 테두리, 머리줄, 가로줄 3개, 세로줄 3개 (이름 칸 | 교시 3칸)
+  var X0 = 10, X1 = 250, Y0 = 10, Y1 = 150, HY = 36, NX = 110, CW = (X1 - NX) / 3, RH = (Y1 - HY) / 4, t = 120;
+  el('path', { d: 'M' + X0 + ' ' + Y0 + 'H' + X1 + 'V' + Y1 + 'H' + X0 + 'Z', 'class': 'ln' }, t);
+  el('path', { d: 'M' + X0 + ' ' + HY + 'H' + X1, 'class': 'ln' }, t += 140);
+  for (var r = 1; r < 4; r++) el('path', { d: 'M' + X0 + ' ' + (HY + RH * r) + 'H' + X1, 'class': 'ln' }, t += 50);
+  el('path', { d: 'M' + NX + ' ' + Y0 + 'V' + Y1, 'class': 'ln' }, t += 50);
+  for (var c = 1; c < 3; c++) el('path', { d: 'M' + (NX + CW * c) + ' ' + Y0 + 'V' + Y1, 'class': 'ln' }, t += 50);
+  // 이름 칸의 분필 글씨(물결 줄)와 머리줄의 교시 표시
+  for (r = 0; r < 4; r++) { var y = HY + RH * r + RH / 2, w = 52 + (r * 17) % 30, dd = 'M22 ' + y;
+    for (var x = 22; x < 22 + w; x += 8) dd += ' q2 ' + (-5 + (x % 3)) + ' 4 0 t4 0';
+    el('path', { d: dd, 'class': 'ln nm' }, 520 + r * 60); }
+  for (c = 0; c < 3; c++) el('path', { d: 'M' + (NX + CW * c + CW / 2 - 6) + ' 23h12', 'class': 'ln nm' }, 620 + c * 50);
+  // ② 칸마다 ○ (줄 순서대로 빠르게)
+  var k = 0;
+  for (r = 0; r < 4; r++) for (c = 0; c < 3; c++) {
+    var cx = NX + CW * c + CW / 2, cy = HY + RH * r + RH / 2;
+    el('path', { d: 'M' + (cx + 8) + ' ' + (cy - 1) + 'a8.5 8 0 1 0 -17 0a8.5 8 0 1 0 17 0l-1.5 -4', 'class': 'mk', transform: 'rotate(' + (k * 37 % 40 - 20) + ' ' + cx + ' ' + cy + ')' }, 820 + k++ * 45);
+  }
+  // ③ 큰 체크 (CSS에서 1.45초에 긋기 시작) 와 끝에서 튀는 분필 가루
+  el('path', { d: 'M64 92 L112 134 L222 30', 'class': 'big' });
+  for (var i = 0; i < 9; i++) { var a = (i / 9) * Math.PI * 2 + .3, dist = 14 + (i * 7) % 12;
+    var p = el('circle', { cx: 222, cy: 30, r: 1.2 + (i % 3) * .6, 'class': 'dust' });
+    p.style.setProperty('--dx', (Math.cos(a) * dist).toFixed(1) + 'px'); p.style.setProperty('--dy', (Math.sin(a) * dist).toFixed(1) + 'px'); }
+  // ④ 제목은 글자마다 흐릿하게 일어선다
+  var title = document.getElementById('introTitle'), chars = Array.from(title.textContent); title.textContent = '';
+  chars.forEach(function (ch, n) { var sp = document.createElement('span'); sp.className = 'c'; sp.textContent = ch === ' ' ? '\u00a0' : ch; sp.style.setProperty('--i', n); title.appendChild(sp); });
+
+  var done = false, out = false, timers = [];
+  function later(f, ms) { timers.push(setTimeout(f, ms)); }
+  function finish() { if (done) return; done = true; timers.forEach(clearTimeout);
+    body.classList.remove('intro-on'); if (root.parentNode) root.parentNode.removeChild(root);
+    setTimeout(function () { body.classList.remove('intro-block'); }, 120); // 건너뛰기 탭이 막 드러난 버튼을 누르지 않게
+    window.removeEventListener('keydown', skip); }
+  function beginOut(fast) { if (out) return; out = true; if (fast) root.classList.add('fast'); root.classList.add('out');
+    setTimeout(function () { body.classList.remove('intro-on'); }, fast ? 60 : 140);
+    setTimeout(finish, reduce ? 450 : fast ? 450 : 660); }
+  function skip() { beginOut(true); }
+  root.addEventListener('pointerdown', skip); window.addEventListener('keydown', skip);
+  if (reduce) { root.classList.add('rm', 't-on'); later(function () { beginOut(false); }, 1100); return; }
+  later(function () { root.classList.add('k-on'); }, 300);
+  later(function () { root.classList.add('t-on'); }, 1750);
+  later(function () { beginOut(false); }, 3150);
+})();
+</script>
 <div class="wrap" id="app">
-  <div class="cover"><h1><span class="yr">2026</span>2학년 자습일지</h1><div class="today">불러오는 중…</div></div>
+  <div class="cover"><h1><span class="yr">2026 김천고등학교</span>2학년 자습일지</h1><div class="today">불러오는 중…</div></div>
 </div>
 <div id="bar"></div>
 <div id="toast" class="toast" hidden></div>
@@ -855,7 +984,7 @@ function myName() { return (S.me && S.me.name) || '이름 없는 사용자'; }
 
 // ----- 로그인 전 화면 -----
 function gateCover(app) {
-  app.append(h('div', { class: 'cover' }, h('h1', null, h('span', { class: 'yr' }, '2026'), (S.grade || 2) + '학년 자습일지'),
+  app.append(h('div', { class: 'cover' }, h('h1', null, h('span', { class: 'yr' }, '2026 김천고등학교'), (S.grade || 2) + '학년 자습일지'),
     h('div', { class: 'today' }, '오늘 ' + fmt(today()))));
 }
 let signInEl = null;
@@ -983,7 +1112,7 @@ function vHome(app) {
     onclick: () => { ui.gradeOpen = !ui.gradeOpen; render(); } }, S.grade + '학년', h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
   const gradePick = ui.gradeOpen ? h('div', { class: 'grade-pick', id: 'grade-pick', role: 'group', 'aria-label': '학년 고르기' },
     GRADES.map(g => h('button', { 'aria-pressed': String(g === S.grade), onclick: () => setGrade(g) }, g + '학년'))) : null;
-  app.append(h('div', { class: 'cover' }, h('h1', null, h('span', { class: 'yr' }, '2026'), gradeBtn, ' 자습일지'), gradePick, h('div', { class: 'today' }, '오늘 ' + fmt(t)),
+  app.append(h('div', { class: 'cover' }, h('h1', null, h('span', { class: 'yr' }, '2026 김천고등학교'), gradeBtn, ' 자습일지'), gradePick, h('div', { class: 'today' }, '오늘 ' + fmt(t)),
     h('div', { class: 'who' }, avatar(S.me), h('span', null, myName() + ' 선생님'), S.isAdmin ? h('span', { class: 'badge' }, '관리자') : null,
       clsSelect(memberCls(S.members[S.me.id]), setMyCls, { class: 'my-cls', title: '내 반: 결석자 확인을 열면 이 반이 먼저 나옵니다' }),
       h('button', { class: 'who-btn', onclick: () => S.clerk.signOut() }, '로그아웃'))));
