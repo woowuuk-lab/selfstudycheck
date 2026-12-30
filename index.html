@@ -211,7 +211,7 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .rest-pop.folded { width: auto; padding: 6px 8px; }
 /* 자습일지 출력 (스프레드시트 양식) */
 .pbox { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: #fff; padding: 12px; }
-.psheet { color: #000; background: #fff; min-width: 1000px; }
+.psheet { color: #000; background: #fff; min-width: 1060px; }
 .psheet + .psheet { margin-top: 28px; }
 .psheet table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 10px; line-height: 1.2; }
 .psheet th, .psheet td { position: static; border: 1px solid #000; padding: 1px 2px; text-align: center; vertical-align: middle; background: #fff; color: #000;
@@ -221,6 +221,9 @@ td.days { font-size: 13px; color: var(--muted); min-width: 180px; }
 .psheet .sign { height: 26px; }
 .psheet td.nm { text-align: left; padding-left: 4px; }
 .psheet td.mk { font-weight: 700; }
+.psheet tbody td { height: var(--rh, 16px); font-size: var(--rf, 10px); line-height: 1.1; padding-top: 0; padding-bottom: 0; }
+/* 5명마다 번갈아 색칠. 브라우저의 "배경 그래픽" 설정이 꺼져 있어도 인쇄되게 한다 */
+.psheet tr.shade td { background: #dfe6ee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media print {
   @page { size: A4 landscape; margin: 7mm; }
   body { background: #fff; padding: 0; }
@@ -909,10 +912,10 @@ window.addEventListener('hashchange', fromHash);
 // ---------- render ----------
 const TITLES = { check: '자습현황 체크하기', absent: '결석자 확인', edit: '자습일지 수정하기', leave: '외박 설정하기', stats: '결석 통계', print: '자습일지 출력', roster: '학생 명단 수정하기', admin: '관리자 모드' };
 // ----- 넓은 칸 끌어서 옮기기 (마우스) -----
-// 선진실 배치도·표처럼 옆으로 넓은 칸은 빈 곳을 누른 채 끌면 가로로 옮겨지고, 위아래로 끌면 페이지가 움직인다.
-// 학생 칸(끌어 옮기기), 버튼, 입력칸 위에서는 시작하지 않는다. 터치는 원래 손가락으로 넘길 수 있어 건드리지 않는다.
-const PAN_BOXES = '.seatbox, .tablebox';
-const PAN_SKIP = '[data-drag], button, input, select, textarea, a, label';
+// 선진실 배치도·표·출력 미리보기처럼 옆으로 넓은 칸은 누른 채 끌면 가로로 옮겨지고, 위아래로 끌면 페이지가 움직인다.
+// 학생 칸(끌어 옮기기)과 입력칸 위에서는 시작하지 않는다. 버튼은 끌면 화면이 옮겨지고, 그냥 누르면 원래대로 눌린다. 터치는 원래 손가락으로 넘길 수 있어 건드리지 않는다.
+const PAN_BOXES = '.seatbox, .tablebox, .pbox, .tabs';
+const PAN_SKIP = '[data-drag], input, select, textarea, a, label';
 let panMoved = false;
 document.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
@@ -921,10 +924,11 @@ document.addEventListener('mousedown', e => {
   if (box.scrollWidth <= box.clientWidth + 1 && box.scrollHeight <= box.clientHeight + 1) return; // 칸이 넘칠 때만 (보통 표의 글자는 그대로 선택할 수 있게)
   const x0 = e.clientX, y0 = e.clientY, sl = box.scrollLeft, st = box.scrollTop, sy = window.scrollY;
   const inner = box.scrollHeight > box.clientHeight + 1; // 틀 고정 표처럼 칸 안에서 위아래로 넘기는 경우
+  const btn = e.target.closest('button'), slack = btn ? 8 : 4; // 버튼을 누르다 손이 조금 흔들린 것은 누르기로 본다
   let on = false;
   const move = ev => {
     const dx = ev.clientX - x0, dy = ev.clientY - y0;
-    if (!on) { if (Math.hypot(dx, dy) < 4) return; on = true; document.body.classList.add('panning'); }
+    if (!on) { if (Math.hypot(dx, dy) < slack) return; on = true; document.body.classList.add('panning'); }
     ev.preventDefault();
     box.scrollLeft = sl - dx;
     if (inner) box.scrollTop = st - dy; else window.scrollTo(window.scrollX, sy - dy);
@@ -935,7 +939,7 @@ document.addEventListener('mousedown', e => {
     document.body.classList.remove('panning');
     panMoved = true; setTimeout(() => { panMoved = false; }, 0); // 끌기를 끝낸 자리의 click은 무시
   };
-  e.preventDefault(); // 글자가 선택되지 않게
+  if (!btn) e.preventDefault(); // 글자가 선택되지 않게
   window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
 });
 document.addEventListener('click', e => { if (panMoved) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -1602,25 +1606,32 @@ function printGroups(dates) {
 const cohort = g => '송설 ' + ({ 1: 93, 2: 92, 3: 91 }[g] || 92) + '기';
 // 칸에 쓸 글자. 선진실 출력에서는 선진실(제자리)을 비워 두고 교실 출석을 "교실"로 쓴다. (인쇄·엑셀 공통)
 const printText = (st, sjSheet) => !st ? '' : st === '출석' ? (sjSheet ? '교실' : '○') : st === '선진실' ? (sjSheet ? '' : '선진') : st;
+// 학생 줄 높이는 인원에 맞춰 정해 한 반이 A4 가로 한 장에 들어가게 한다. (인쇄 높이 196mm ≈ 740px에서 머리글과 여유를 뺀 높이를 나눔)
+// 선진실처럼 인원이 아주 많으면 글자가 읽히는 높이까지만 줄이고 다음 장으로 넘긴다.
+const PRINT_BODY_H = 605, PRINT_ROW_MIN = 10, PRINT_ROW_MAX = 22;
 function printSheet(title, list, groups, sjSheet) {
+  const fit = Math.floor((PRINT_BODY_H / list.length - 1) * 10) / 10; // 1은 테두리
+  const rowH = fit < PRINT_ROW_MIN ? 16 : Math.min(PRINT_ROW_MAX, fit), rowF = Math.max(8, Math.min(11, rowH - 4));
   const text = st => printText(st, sjSheet);
   const nPer = groups.length * 2;
-  const cols = h('colgroup', null, h('col', { style: 'width:22px' }), h('col', { style: 'width:24px' }), h('col', { style: 'width:70px' }), h('col', { style: 'width:34px' }),
-    Array.from({ length: nPer * 2 }, () => h('col')));
+  const cols = h('colgroup', null, h('col', { style: 'width:22px' }), h('col', { style: 'width:24px' }), h('col', { style: 'width:56px' }), h('col', { style: 'width:30px' }),
+    Array.from({ length: nPer * 2 }, () => h('col')), h('col', { style: 'width:22px' }), h('col', { style: 'width:24px' }), h('col', { style: 'width:56px' }));
   const thead = h('thead', null,
-    h('tr', null, h('th', { class: 'ttl', colspan: 4 + nPer * 2 }, title)),
-    h('tr', null, h('th', { rowspan: 3, colspan: 3, class: 'grp' }, cohort(S.grade)), h('th', null, ''), groups.map(g => h('th', { colspan: 4, class: 'grp' }, g.head))),
+    h('tr', null, h('th', { class: 'ttl', colspan: 7 + nPer * 2 }, title)),
+    h('tr', null, h('th', { rowspan: 3, colspan: 3, class: 'grp' }, cohort(S.grade)), h('th', null, ''), groups.map(g => h('th', { colspan: 4, class: 'grp' }, g.head)), h('th', { rowspan: 3, colspan: 3, class: 'grp' }, cohort(S.grade))),
     h('tr', null, h('th', { class: 'sign' }, '감독'), groups.map(() => h('th', { colspan: 4, class: 'sign' }, ''))),
     h('tr', null, h('th', null, ''), groups.map(g => g.subs.map(x => h('th', { colspan: 2 }, x)))),
-    h('tr', null, h('th', null, '반'), h('th', null, '번호'), h('th', null, '이름'), h('th', null, '비고'), groups.map(g => g.subs.map(() => [h('th', null, '1'), h('th', null, '2')]))));
-  const tbody = h('tbody', null, list.map(s => h('tr', null,
+    h('tr', null, h('th', null, '반'), h('th', null, '번호'), h('th', null, '이름'), h('th', null, '비고'), groups.map(g => g.subs.map(() => [h('th', null, '1'), h('th', null, '2')])),
+      h('th', null, '반'), h('th', null, '번호'), h('th', null, '이름')));
+  const tbody = h('tbody', null, list.map((s, si) => h('tr', { class: Math.floor(si / 5) % 2 ? '' : 'shade' },
     h('td', null, s.cls), h('td', null, s.no), h('td', { class: 'nm' }, s.name), h('td', null, ''),
     groups.map(g => [0, 1].map(i => {
       const st = effective(s, g.d, g.keys[i]);
       const t = text(st);
       return t ? h('td', { colspan: 2, class: 'mk' }, t) : [h('td', null, ''), h('td', null, '')];
-    })))));
-  return h('div', { class: 'psheet' }, h('table', null, cols, thead, tbody));
+    })),
+    h('td', null, s.cls), h('td', null, s.no), h('td', { class: 'nm' }, s.name))));
+  return h('div', { class: 'psheet', style: `--rh:${rowH}px;--rf:${rowF}px` }, h('table', null, cols, thead, tbody));
 }
 function vPrint(app) {
   const dates = Array.from({ length: 7 }, (_, i) => addDays(ui.prFrom, i));
@@ -1676,7 +1687,7 @@ async function xlRecords(g, from, to) { // recs[날짜][반] = {marks}
     if (part.length < N) return recs;
   }
 }
-// 인쇄 양식(printSheet)과 같은 칸 배치: 1행 제목, 2~5행 머리글(요일·감독·교시·1/2), 6행부터 학생
+// 인쇄 양식(printSheet)과 같은 칸 배치(오른쪽 이름·색칠은 없음): 1행 제목, 2~5행 머리글(요일·감독·교시·1/2), 6행부터 학생
 function xlSheet(ws, title, list, groups, sjSheet, recs, grade) {
   const nCol = 4 + groups.length * 4, top = 5;
   ws.columns = [4, 4.5, 10, 5].concat(Array(groups.length * 4).fill(3.6)).map(width => ({ width }));
