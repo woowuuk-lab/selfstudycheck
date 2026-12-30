@@ -136,6 +136,8 @@ td.name { font-weight: 600; white-space: nowrap; }
 .freeze th { z-index: 2; }
 .freeze .fz { position: sticky; background: var(--surface); z-index: 1; }
 .freeze th.fz { background: var(--bg); z-index: 3; }
+/* 5명마다 번갈아 음영. 왼쪽 고정 칸 뒤로 글자가 비치지 않게 불투명한 색으로 섞는다 */
+.freeze tr.shade td { background: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
 .freeze .fz.c0 { left: 0; width: 40px; min-width: 40px; max-width: 40px; box-sizing: border-box; }
 .freeze .fz.c1 { left: 40px; width: 40px; min-width: 40px; max-width: 40px; box-sizing: border-box; }
 .freeze .fz.last { box-shadow: 1px 0 0 var(--line), 4px 0 6px -4px rgba(0,0,0,.18); }
@@ -1456,7 +1458,7 @@ function vCheck(app, bar) {
     app.append(h('div', { class: 'tablebox freeze' }, h('table', null,
       h('thead', null, h('tr', null, sj ? h('th', { class: fz(0) }, '반') : null, h('th', { class: fz(sj ? 1 : 0) }, '번호'),
         h('th', { class: 'fz last', style: `left:${nameLeft}px` }, '이름'), PERIODS.map(p => h('th', null, p.label)))),
-      h('tbody', null, list.map(s => h('tr', null, sj ? h('td', { class: 'no tnum ' + fz(0) }, s.cls) : null, h('td', { class: 'no tnum ' + fz(sj ? 1 : 0) }, s.no),
+      h('tbody', null, list.map((s, si) => h('tr', { class: shadeRow(si) ? 'shade' : null }, sj ? h('td', { class: 'no tnum ' + fz(0) }, s.cls) : null, h('td', { class: 'no tnum ' + fz(sj ? 1 : 0) }, s.no),
         h('td', { class: 'name fz last', style: `left:${nameLeft}px` }, s.name), PERIODS.map(p => cell(s, p))))))));
   }
 
@@ -1609,6 +1611,7 @@ const printText = (st, sjSheet) => !st ? '' : st === '출석' ? (sjSheet ? '교�
 // 학생 줄 높이는 인원에 맞춰 정해 한 반이 A4 가로 한 장에 들어가게 한다. (인쇄 높이 196mm ≈ 740px에서 머리글과 여유를 뺀 높이를 나눔)
 // 선진실처럼 인원이 아주 많으면 글자가 읽히는 높이까지만 줄이고 다음 장으로 넘긴다.
 const PRINT_BODY_H = 605, PRINT_ROW_MIN = 10, PRINT_ROW_MAX = 22;
+const shadeRow = i => Math.floor(i / 5) % 2 === 0; // 5명마다 번갈아 색칠 (체크 화면·인쇄·엑셀 공통)
 function printSheet(title, list, groups, sjSheet) {
   const fit = Math.floor((PRINT_BODY_H / list.length - 1) * 10) / 10; // 1은 테두리
   const rowH = fit < PRINT_ROW_MIN ? 16 : Math.min(PRINT_ROW_MAX, fit), rowF = Math.max(8, Math.min(11, rowH - 4));
@@ -1623,7 +1626,7 @@ function printSheet(title, list, groups, sjSheet) {
     h('tr', null, h('th', null, ''), groups.map(g => g.subs.map(x => h('th', { colspan: 2 }, x)))),
     h('tr', null, h('th', null, '반'), h('th', null, '번호'), h('th', null, '이름'), h('th', null, '비고'), groups.map(g => g.subs.map(() => [h('th', null, '1'), h('th', null, '2')])),
       h('th', null, '반'), h('th', null, '번호'), h('th', null, '이름')));
-  const tbody = h('tbody', null, list.map((s, si) => h('tr', { class: Math.floor(si / 5) % 2 ? '' : 'shade' },
+  const tbody = h('tbody', null, list.map((s, si) => h('tr', { class: shadeRow(si) ? 'shade' : null },
     h('td', null, s.cls), h('td', null, s.no), h('td', { class: 'nm' }, s.name), h('td', null, ''),
     groups.map(g => [0, 1].map(i => {
       const st = effective(s, g.d, g.keys[i]);
@@ -1687,13 +1690,14 @@ async function xlRecords(g, from, to) { // recs[날짜][반] = {marks}
     if (part.length < N) return recs;
   }
 }
-// 인쇄 양식(printSheet)과 같은 칸 배치(오른쪽 이름·색칠은 없음): 1행 제목, 2~5행 머리글(요일·감독·교시·1/2), 6행부터 학생
+// 인쇄 양식(printSheet)과 같은 칸 배치: 1행 제목, 2~5행 머리글(요일·감독·교시·1/2), 6행부터 학생
 function xlSheet(ws, title, list, groups, sjSheet, recs, grade) {
-  const nCol = 4 + groups.length * 4, top = 5;
-  ws.columns = [4, 4.5, 10, 5].concat(Array(groups.length * 4).fill(3.6)).map(width => ({ width }));
+  const rc = 5 + groups.length * 4, nCol = rc + 2, top = 5; // rc: 오른쪽 반·번호·이름이 시작하는 칸
+  ws.columns = [4, 4.5, 10, 5].concat(Array(groups.length * 4).fill(3.6), [4, 4.5, 10]).map(width => ({ width }));
   const set = (r, c, v, r2, c2) => { if (r2) ws.mergeCells(r, c, r2, c2); ws.getCell(r, c).value = v; };
   set(1, 1, title, 1, nCol);
   set(2, 1, cohort(grade), 4, 3); set(3, 4, '감독'); set(5, 1, '반'); set(5, 2, '번호'); set(5, 3, '이름'); set(5, 4, '비고');
+  set(2, rc, cohort(grade), 4, nCol); set(5, rc, '반'); set(5, rc + 1, '번호'); set(5, rc + 2, '이름');
   groups.forEach((g, gi) => {
     const c = 5 + gi * 4;
     set(2, c, g.head, 2, c + 3); set(3, c, '', 3, c + 3);
@@ -1703,6 +1707,7 @@ function xlSheet(ws, title, list, groups, sjSheet, recs, grade) {
   list.forEach((s, si) => {
     const r = top + 1 + si;
     set(r, 1, s.cls); set(r, 2, s.no); set(r, 3, s.name);
+    set(r, rc, s.cls); set(r, rc + 1, s.no); set(r, rc + 2, s.name);
     groups.forEach((g, gi) => [0, 1].forEach(i => {
       const t = printText(dayMark(recs[g.d], s.cls, s.id, g.keys[i]) || autoStatus(s, g.d, g.keys[i]), sjSheet);
       if (t) { const c = 5 + gi * 4 + i * 2; set(r, c, t, r, c + 1); marks.push(ws.getCell(r, c)); }
@@ -1713,7 +1718,8 @@ function xlSheet(ws, title, list, groups, sjSheet, recs, grade) {
   for (let r = 2; r <= top + list.length; r++) for (let c = 1; c <= nCol; c++) {
     const cell = ws.getCell(r, c);
     cell.border = border; cell.font = { name: '맑은 고딕', size: 9, bold: r <= 3 && c !== 4 };
-    cell.alignment = { horizontal: c === 3 && r > top ? 'left' : 'center', vertical: 'middle', shrinkToFit: true };
+    cell.alignment = { horizontal: (c === 3 || c === nCol) && r > top ? 'left' : 'center', vertical: 'middle', shrinkToFit: true };
+    if (r > top && shadeRow(r - top - 1)) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDFE6EE' } };
   }
   marks.forEach(cell => { cell.font = { name: '맑은 고딕', size: 9, bold: true }; });
   ws.getCell(1, 1).font = { name: '맑은 고딕', size: 14, bold: true };
