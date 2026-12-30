@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `index.html` — 앱 전체 (CSS와 스크립트 포함, 빌드 없음)
 - `config.js` — Clerk 공개 키, Supabase 주소·anon 키. 공개되어도 되는 값만 넣는다. service_role 키나 Clerk Secret 키는 절대 넣지 않는다.
-- `api/parse-leaves.js` — Vercel 서버 함수. 외박 설정 화면에 붙여넣은 글을 Claude(`claude-opus-5-5`, 구조화 출력)로 읽어 외박 목록 JSON을 돌려준다. 저장은 하지 않는다. 호출한 사람의 Clerk 토큰으로 Supabase `is_member` RPC를 불러 승인된 선생님인지 확인한다. Vercel 환경 변수 `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`가 필요하다.
+- `api/parse-leaves.js` — Vercel 서버 함수. 외박 설정 화면이나 관리자 모드(`mode: 'marks'`, 학원·기타·스카 등도 찾음)에 붙여넣은 글을 Claude(`claude-opus-5-5`, 구조화 출력)로 읽어 외박 목록 JSON을 돌려준다. 저장은 하지 않는다. 호출한 사람의 Clerk 토큰으로 Supabase `is_member` RPC를 불러 승인된 선생님인지 확인한다. Vercel 환경 변수 `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`가 필요하다.
 - `package.json` — 서버 함수가 쓰는 `@anthropic-ai/sdk`. 화면(index.html)은 여전히 빌드 없이 그대로 올라간다.
 - `supabase/import_sheet.sql` — 스프레드시트 자료 가져오기: 선진실 명단, 선진실 학생 학원 일정(통째로 바꿈), 토요일 오전·일요일 오후 학원 일정(더하기만 함), 반별 탭의 통학생(`tonghak`)과 스카 칸(학원 일정 `kinds`, 더하기만 함). `schema.sql` 다음에 **처음 한 번만** 실행한다. 다시 실행하면 앱에서 고친 선진실 표시·학원 일정이 시트대로 되돌아간다.
 - `supabase/schema.sql` — 표, 행 단위 보안(RLS) 정책, 권한 함수, 실시간 반영 설정. 여러 번 실행해도 되게 작성되어 있다.
@@ -55,6 +55,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **선진실 자리**: 자리 칸은 `SEAT_MAP`(엑셀 배치도)에 고정이고, 누가 앉는지는 `seatAssign()`이 정한다(저장된 `seat` 먼저, 없으면 엑셀의 반·번호). 체크 화면과 7번 화면 배치도에서 이름을 끌어 다른 자리(`data-drop`)에 놓으면 `moveSeat`가 맞바꿔 저장한다(`seatDraggable`: 마우스는 조금 끌면, 터치는 0.35초 꾹 누른 뒤).
 - **엑셀 내려받기** (관리자 모드 `xlPanel` → `exportXlsx`): 고른 기간(최대 `XL_MAX_DAYS`=62일)·학년(지금 학년 또는 모든 학년)의 반마다 한 시트와 선진실 시트를 출력(`printSheet`)과 같은 칸 배치로 만든다(`xlSheet`, 칸 글자는 `printText` 공통). 화면 캐시와 따로 그 학년 학생·기록을 읽고(`xlStudents`, `xlRecords`), 상태는 `dayMark`+`autoStatus`로 정한다. `exceljs@4.4.0`은 처음 내려받을 때만 jsDelivr에서 불러온다(`loadExcelJS`).
 - **외박 붙여넣기** (`aiPanel`): 글을 `/api/parse-leaves`로 보내고, 결과를 `aiMatch`로 명단과 맞춰 `ui.aiRows` 확인 화면에 보여 준다. 선생님이 학생·날짜를 고치고 등록을 눌러야 `API.addLeaves`로 저장된다. 애매한 줄(학생을 못 찾음, 이름이 다름)은 꺼진 채로 나온다.
+- **Claude로 한꺼번에 입력** (관리자 모드 `amPanel`): 글을 `/api/parse-leaves`에 `mode: 'marks'`로 보내 학원·기타·스카·불참·송학·클라·외박을 찾고, `ui.amRows` 확인 화면에서 고친 뒤 `amSave`로 저장한다. 외박은 `leaves`, 매주 되풀이는 학생의 `academy`, 나머지는 날짜별 `records`에 들어간다(일정에 없는 학원은 `_ok`를 붙여 확인된 학원으로, 기타 사유는 그 날짜·반 `memos`로). 이미 저장된 다른 값을 바꾸게 되면 `ui.amConf`에 보여 주고 한 번 더 눌러야 저장한다. 지금 보는 학년만 다룬다.
 - **저장**: 모든 쓰기는 `guarded()`를 거친다(오류 알림, 성공 시 다시 그리기). 학생·외박은 `API` 객체, 출결은 `saveMarks(date, cls, patch)`가 서버의 최신 (날짜, 반) 줄을 읽어 patch 칸만 바꿔 upsert한다. 체크 화면은 바뀐 칸만 patch로 보낸다. patch 값이 null이면 그 칸을 지운다. 쓰기 뒤에는 해당 표를 다시 읽는다.
 
 ## 데이터 구조 (Supabase)
@@ -78,7 +79,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 RLS 요약: 데이터 표 3개는 `is_member()`만 읽기·쓰기. `members`는 본인 또는 회원이 읽고 관리자만 쓴다. 관리자는 한 명뿐이다(`members_one_admin` 고유 색인). 앱에서는 관리자를 내리거나 지울 수 없다(`keep_admin` 트리거). 관리자를 바꿀 때는 Supabase Table Editor에서 직접 고친다. `members.grade`·`cls`는 관리자가 관리자 모드에서 정하거나, 본인이 첫 화면에서 `set_my_class(p_grade, p_cls)` RPC로 정한다(반 고르기는 1학년 1반 ~ 3학년 9반 하나로 고른다). 결석자 확인은 열 때마다 이 반(`myCls()`, 지금 보는 학년의 반일 때만)을 고른 채로 시작하고, 전체에서는 이 반 학생이 먼저 나온다. `requests`는 본인이 넣고(회원이 아닐 때만) 본인·관리자가 읽고 지운다.
 
-- 상태 값은 한국어 문자열 `출석`, `지각`, `송학`, `클라`, `결석`, `학원`, `기타`, `스카`, `선진실`, `통학`, `외박`이다. 체크 화면의 학원 버튼은 다시 누를 때마다 `AWAY`(학원 → 기타 → 스카) 순으로 바뀐다. 토·일요일에만 출석 버튼이 `PRESENT`(출석 → 송학 → 클라) 순으로 바뀐다(`isWeekend`). 결석 버튼은 다시 누를 때마다 `LATE`(결석 → 지각) 순으로 바뀐다. 지각·송학·클라·기타·스카는 저장 값으로만 있고 자동 상태에는 없다. 교시 키는 `ALL_PERIODS`에서 화면 이름과 연결된다: 평일 `p1`/`p2`(야자1·2), 토요일은 `a1`/`a2`(오전1·2)가, 일요일은 `n1`/`n2`(오후1·2)가 앞에 더 있다. 그날의 교시는 `periodsOf(날짜)`로 구한다.
+- 상태 값은 한국어 문자열 `출석`, `지각`, `송학`, `클라`, `결석`, `학원`, `기타`, `스카`, `불참`, `선진실`, `통학`, `외박`이다. 체크 화면의 학원 버튼은 다시 누를 때마다 `AWAY`(학원 → 기타 → 스카 → 불참) 순으로 바뀐다. 토·일요일에만 출석 버튼이 `PRESENT`(출석 → 송학 → 클라) 순으로 바뀐다(`isWeekend`). 결석 버튼은 다시 누를 때마다 `LATE`(결석 → 지각) 순으로 바뀐다. 지각·송학·클라·기타·스카·불참은 저장 값으로만 있고 자동 상태에는 없다. 교시 키는 `ALL_PERIODS`에서 화면 이름과 연결된다: 평일 `p1`/`p2`(야자1·2), 토요일은 `a1`/`a2`(오전1·2)가, 일요일은 `n1`/`n2`(오후1·2)가 앞에 더 있다. 그날의 교시는 `periodsOf(날짜)`로 구한다.
 - 화면에서 쓰는 외박 필드 이름은 `from`/`to`이고, DB 열 이름은 `from_date`/`to_date`다. 변환은 `loadLeaves`와 `API.addLeaves`(여러 명을 한 번에 넣음)가 한다.
 
 ## 제약 사항
